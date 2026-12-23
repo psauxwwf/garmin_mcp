@@ -11,7 +11,12 @@ import getpass
 import base64
 
 import requests
-from garminconnect import Garmin, GarminConnectAuthenticationError, GarminConnectConnectionError, GarminConnectTooManyRequestsError
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
 
 from garmin_mcp.token_utils import (
     TOKEN_FILE_NAME,
@@ -92,7 +97,12 @@ def _verify_saved_tokens(token_path: str, is_cn: bool = False) -> tuple[bool, st
         sys.stderr = old_stderr
 
 
-def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = False, is_cn: bool = False) -> bool:
+def authenticate(
+    token_path: str,
+    token_base64_path: str,
+    force_reauth: bool = False,
+    is_cn: bool = False,
+) -> bool:
     """Authenticate with Garmin Connect and save tokens.
 
     Args:
@@ -143,7 +153,13 @@ def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = F
     print(f"Email: {email}")
 
     try:
-        garmin = Garmin(email=email, password=password, is_cn=is_cn, prompt_mfa=get_mfa, return_on_mfa=True)
+        garmin = Garmin(
+            email=email,
+            password=password,
+            is_cn=is_cn,
+            prompt_mfa=get_mfa,
+            return_on_mfa=True,
+        )
         # Exchange the credentials on the client directly. Garmin.login() with
         # no tokenstore falls back to $GARMINTOKENS and, if tokens load from
         # there, uses them instead of these credentials.
@@ -191,7 +207,10 @@ def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = F
                 file=sys.stderr,
             )
             print(f"  {name_or_err}", file=sys.stderr)
-            print("  Token files were retained. Resolve the reported error and retry loading them.", file=sys.stderr)
+            print(
+                "  Token files were retained. Resolve the reported error and retry loading them.",
+                file=sys.stderr,
+            )
             return False
 
         print(f"✓ Authentication successful!")
@@ -225,7 +244,10 @@ def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = F
         return False
 
     except GarminConnectTooManyRequestsError:
-        print(f"\n✗ Too many requests. Please wait a few minutes and try again.", file=sys.stderr)
+        print(
+            f"\n✗ Too many requests. Please wait a few minutes and try again.",
+            file=sys.stderr,
+        )
         return False
 
     except GarminConnectConnectionError as e:
@@ -240,9 +262,15 @@ def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = F
 
         if e.response is not None:
             if e.response.status_code == 429:
-                print("  Rate limited. Please wait a few minutes and try again.", file=sys.stderr)
+                print(
+                    "  Rate limited. Please wait a few minutes and try again.",
+                    file=sys.stderr,
+                )
             elif e.response.status_code >= 500:
-                print("  Garmin Connect is experiencing issues. Please try again later.", file=sys.stderr)
+                print(
+                    "  Garmin Connect is experiencing issues. Please try again later.",
+                    file=sys.stderr,
+                )
             else:
                 print(f"  HTTP {e.response.status_code} error", file=sys.stderr)
         else:
@@ -256,9 +284,15 @@ def authenticate(token_path: str, token_base64_path: str, force_reauth: bool = F
 
         # Only show detailed error in debug scenarios
         if "timeout" in error_msg.lower():
-            print("  Connection timeout. Please check your internet connection.", file=sys.stderr)
+            print(
+                "  Connection timeout. Please check your internet connection.",
+                file=sys.stderr,
+            )
         elif "connection" in error_msg.lower():
-            print("  Network connection issue. Please check your internet.", file=sys.stderr)
+            print(
+                "  Network connection issue. Please check your internet.",
+                file=sys.stderr,
+            )
         else:
             print(f"  {error_msg.split(':')[0]}", file=sys.stderr)
 
@@ -336,12 +370,18 @@ def diagnose_tokens(token_path: str | None, is_cn: bool) -> bool:
         "garminconnect tools, the server does not read it)"
     )
     region = "garmin.cn" if is_cn else "garmin.com"
-    print(f"  Region               : {region} (GARMIN_IS_CN={os.getenv('GARMIN_IS_CN') or '(not set)'})")
-    print(f"  The MCP server loads tokens only from {TOKEN_FILE_NAME} in the directory above.")
+    print(
+        f"  Region               : {region} (GARMIN_IS_CN={os.getenv('GARMIN_IS_CN') or '(not set)'})"
+    )
+    print(
+        f"  The MCP server loads tokens only from {TOKEN_FILE_NAME} in the directory above."
+    )
 
     if not info["has_token_file"] or info["token_file_error"]:
         print("\n✗ The server cannot load tokens from this directory.")
-        print("  Run 'garmin-mcp-auth' (or --force-reauth), then start the server with the same")
+        print(
+            "  Run 'garmin-mcp-auth' (or --force-reauth), then start the server with the same"
+        )
         print("  GARMINTOKENS, or none, so both resolve to the directory above.")
         return False
 
@@ -349,7 +389,9 @@ def diagnose_tokens(token_path: str | None, is_cn: bool) -> bool:
     is_valid, error_msg = validate_tokens(info["path"], is_cn=is_cn)
     if is_valid:
         print("✓ Tokens authenticate. If the server still fails, it is started with a")
-        print("  different GARMINTOKENS or HOME than this shell; compare with the path above.")
+        print(
+            "  different GARMINTOKENS or HOME than this shell; compare with the path above."
+        )
         return True
 
     print(f"✗ Tokens are present but do not authenticate: {error_msg}")
@@ -357,44 +399,45 @@ def diagnose_tokens(token_path: str | None, is_cn: bool) -> bool:
     return False
 
 
-def main():
+def main(argv: list[str] | None = None, prog: str | None = None):
     """Main entry point for the authentication CLI tool."""
     parser = argparse.ArgumentParser(
+        prog=prog,
         description="Pre-authenticate with Garmin Connect for MCP server use",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
+        epilog=f"""
 Examples:
   # Authenticate and save tokens (interactive)
-  garmin-mcp-auth
+  {prog or "garmin-mcp-auth"}
 
   # Use environment variables for credentials
-  GARMIN_EMAIL=you@example.com GARMIN_PASSWORD=secret garmin-mcp-auth
+  GARMIN_EMAIL=you@example.com GARMIN_PASSWORD=secret {prog or "garmin-mcp-auth"}
 
   # Verify existing tokens
-  garmin-mcp-auth --verify
+  {prog or "garmin-mcp-auth"} --verify
 
   # Show where tokens are looked up, what is there, and whether they work
-  garmin-mcp-auth --diagnose
+  {prog or "garmin-mcp-auth"} --diagnose
 
   # Force re-authentication
-  garmin-mcp-auth --force-reauth
+  {prog or "garmin-mcp-auth"} --force-reauth
 
   # Use custom token location
-  garmin-mcp-auth --token-path ~/.garmin_tokens
-        """
+  {prog or "garmin-mcp-auth"} --token-path ~/.garmin_tokens
+        """,
     )
 
     parser.add_argument(
         "--token-path",
         type=str,
         default=None,
-        help="Custom token storage directory (default: ~/.garminconnect or $GARMINTOKENS)"
+        help="Custom token storage directory (default: ~/.garminconnect or $GARMINTOKENS)",
     )
 
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="Verify existing tokens without re-authenticating"
+        help="Verify existing tokens without re-authenticating",
     )
 
     parser.add_argument(
@@ -409,17 +452,17 @@ Examples:
     parser.add_argument(
         "--force-reauth",
         action="store_true",
-        help="Force re-authentication even if valid tokens exist"
+        help="Force re-authentication even if valid tokens exist",
     )
 
     parser.add_argument(
         "--is-cn",
         action="store_true",
         default=None,
-        help="Use Garmin Connect China (garmin.cn) instead of the international version"
+        help="Use Garmin Connect China (garmin.cn) instead of the international version",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     # Get token paths
     token_path = args.token_path or get_token_path()

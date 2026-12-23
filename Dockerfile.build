@@ -1,0 +1,24 @@
+FROM ubuntu:20.04 AS build
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PATH="/root/.local/bin:${PATH}" \
+    NUITKA_CACHE_DIR=/root/.cache/Nuitka \
+    CCACHE_DIR=/root/.cache/Nuitka/ccache \
+    UV_PYTHON=3.13 \
+    UV_PYTHON_DOWNLOADS=automatic
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates ccache curl patchelf \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+RUN sh -c "$(curl -fsSL https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin
+
+WORKDIR /src
+COPY . .
+RUN uv sync --locked --no-default-groups --group build
+RUN --mount=type=cache,id=garmin-mcp-nuitka,target=/root/.cache/Nuitka,sharing=locked \
+    task build:binary
+
+FROM scratch AS artifact
+COPY --from=build /src/build/nuitka/garmin-mcp /garmin-mcp

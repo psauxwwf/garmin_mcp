@@ -475,7 +475,7 @@ The easiest way to use this MCP server with Claude Desktop, [Codex](https://open
 
 #### Prerequisites
 
-- Python 3.12+
+- Python 3.13+
 - Garmin Connect account
 - MFA may be required if enabled on your account
 
@@ -486,7 +486,7 @@ Before adding the server to your MCP client, authenticate once in your terminal:
 ```bash
 
 # Install and run authentication tool
-uvx --python 3.12 --from git+https://github.com/Taxuspt/garmin_mcp garmin-mcp-auth
+uvx --python 3.13 --from git+https://github.com/Taxuspt/garmin_mcp garmin-mcp-auth
 
 # You'll be prompted for:
 # - Email (or set GARMIN_EMAIL env var)
@@ -522,7 +522,7 @@ Add to your Claude Desktop MCP settings **WITHOUT** credentials:
       "command": "uvx",
       "args": [
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -569,14 +569,14 @@ is equivalent.
   "mcpServers": {
     "garmin-alice": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "git+https://github.com/Taxuspt/garmin_mcp", "garmin-mcp"],
+      "args": ["--python", "3.13", "--from", "git+https://github.com/Taxuspt/garmin_mcp", "garmin-mcp"],
       "env": {
         "GARMINTOKENS": "${HOME}/.garminconnect-alice"
       }
     },
     "garmin-bob": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "git+https://github.com/Taxuspt/garmin_mcp", "garmin-mcp"],
+      "args": ["--python", "3.13", "--from", "git+https://github.com/Taxuspt/garmin_mcp", "garmin-mcp"],
       "env": {
         "GARMINTOKENS": "${HOME}/.garminconnect-bob"
       }
@@ -624,6 +624,35 @@ Trying to login to Garmin Connect using token data from directory '/home/you/.ga
 ```bash
 uv sync
 ```
+
+### Build a Linux executable
+
+With Docker, Buildx, and Task installed:
+
+```bash
+task build
+task test:binary
+```
+
+The executable is `dist/garmin-mcp`, built for the Docker builder's
+architecture on Ubuntu 20.04. Nuitka's onefile bundle includes Python and
+dependencies; it is not fully statically linked and still requires a compatible
+Linux system (including glibc). It extracts itself to a temporary directory at
+startup.
+
+Docker BuildKit retains Nuitka and C compiler caches between builds on the same
+builder. BuildKit may remove them during cache cleanup; a new builder starts
+with an empty cache.
+
+```bash
+./dist/garmin-mcp --help
+./dist/garmin-mcp auth             # authenticate, including MFA
+./dist/garmin-mcp auth --diagnose  # check token location and validity
+./dist/garmin-mcp serve           # start the MCP server
+```
+
+Running without a subcommand also starts the server. The installed
+`garmin-mcp-auth` command remains available and uses the same saved tokens.
 
 ## Running the Server
 
@@ -716,7 +745,7 @@ For Claude Desktop, add `GARMIN_IS_CN` to the `env` section:
       "command": "uvx",
       "args": [
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -763,7 +792,7 @@ You have two options to run the MCP locally with Claude.
       "command": "uvx",
       "args": [
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -820,7 +849,7 @@ Install the Garmin MCP server from https://github.com/Taxuspt/garmin_mcp, authen
 command = "uvx"
 args = [
   "--python",
-  "3.12",
+  "3.13",
   "--from",
   "git+https://github.com/Taxuspt/garmin_mcp",
   "garmin-mcp"
@@ -879,7 +908,7 @@ Add the server to your global opencode config at `~/.config/opencode/opencode.js
       "command": [
         "uvx",
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -1070,7 +1099,7 @@ which uvx
       "command": "/Users/username/.cargo/bin/uvx",
       "args": [
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -1174,7 +1203,7 @@ chmod 600 ~/.garmin_email ~/.garmin_password
 
 # Run the authentication CLI before starting the server
 GARMIN_EMAIL_FILE=~/.garmin_email GARMIN_PASSWORD_FILE=~/.garmin_password \
-  uvx --python 3.12 --from git+https://github.com/Taxuspt/garmin_mcp garmin-mcp-auth
+  uvx --python 3.13 --from git+https://github.com/Taxuspt/garmin_mcp garmin-mcp-auth
 
 # Enter MFA code when prompted
 # Tokens will be saved automatically
@@ -1190,7 +1219,7 @@ After initial authentication, configure Claude Desktop **without** credentials (
       "command": "uvx",
       "args": [
         "--python",
-        "3.12",
+        "3.13",
         "--from",
         "git+https://github.com/Taxuspt/garmin_mcp",
         "garmin-mcp"
@@ -1277,7 +1306,7 @@ uv run pytest tests/e2e/ -m e2e -v
 From the root of your local checkout or fork:
 
 ```bash
-uv tool install --python 3.12 --force .
+uv tool install --python 3.13 --force .
 ```
 
 

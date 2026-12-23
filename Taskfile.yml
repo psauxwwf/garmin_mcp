@@ -24,6 +24,25 @@ tasks:
     cmds:
       - uv run garmin-mcp-auth {{.CLI_ARGS}}
 
+  build:
+    desc: Build a Linux onefile executable in Docker.
+    cmds:
+      - docker buildx build --file Dockerfile.build --output type=local,dest=dist .
+
+  build:binary:
+    desc: Compile the onefile executable in the current environment.
+    cmds:
+      - >-
+        uv run --locked --no-default-groups --group build python -m nuitka
+        --mode=onefile
+        --assume-yes-for-downloads
+        --include-package=garmin_mcp
+        --include-package=anyio._backends
+        --output-dir=build/nuitka
+        --output-filename=garmin-mcp
+        {{.CLI_ARGS}}
+        src/garmin_mcp/__main__.py
+
   test:
     desc: Run offline unit and integration tests.
     cmds:
@@ -35,6 +54,16 @@ tasks:
       vars: [CLI_ARGS]
     cmds:
       - uv run pytest {{.CLI_ARGS}}
+
+  test:binary:
+    desc: Smoke-test the built executable offline.
+    preconditions:
+      - sh: test -x dist/garmin-mcp
+        msg: Run task build first.
+    env:
+      GARMIN_MCP_TEST_BINARY: "{{.ROOT_DIR}}/dist/garmin-mcp"
+    cmds:
+      - uv run pytest tests/unit/test_compiled_binary.py -q
 
   test:e2e:
     desc: Run live Garmin tests (may modify account data).

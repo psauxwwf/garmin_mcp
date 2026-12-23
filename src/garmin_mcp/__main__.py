@@ -1,3 +1,3 @@
-from garmin_mcp import main
+from garmin_mcp.cli import main
 
 main()

@@ -58,7 +58,7 @@ def is_interactive_terminal() -> bool:
 
 def get_mfa() -> str:
     """Direct server MFA to the auth CLI so stdin belongs to the MCP transport."""
-    message = "MFA required; run 'garmin-mcp-auth' before starting the server."
+    message = "MFA required; run 'garmin-mcp auth' or 'garmin-mcp-auth' before starting the server."
     print(f"\nERROR: {message}\n", file=sys.stderr)
     raise RuntimeError(message)
 
@@ -624,9 +624,10 @@ def init_api(email, password, tokenstore=None, tokenstore_base64=None, is_cn=Non
                 "ERROR: Garmin login from saved tokens failed and no credentials were provided.\n"
                 f"  {token_problem}\n"
                 "To fix it:\n"
-                "  1. Run: garmin-mcp-auth  (add --force-reauth if tokens exist but were rejected)\n"
+                "  1. Run: garmin-mcp auth (or garmin-mcp-auth); add --force-reauth if needed\n"
                 "  2. Start the MCP server with the same GARMINTOKENS (or none) that\n"
-                "     garmin-mcp-auth used; `garmin-mcp-auth --diagnose` prints the resolved paths\n"
+                "     the auth command used; `garmin-mcp-auth --diagnose` or\n"
+                "     `garmin-mcp auth --diagnose` prints the resolved paths\n"
                 "  3. Restart your MCP client\n",
                 file=sys.stderr,
             )
