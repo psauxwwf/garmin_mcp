@@ -13,6 +13,8 @@ Use the root `Taskfile.yml` as the entry point for development tasks. Run `task 
 The executable is a Linux onefile bundle, not a fully statically linked binary.
 Nuitka's cache is retained by the Docker BuildKit builder between builds, subject
 to BuildKit cache cleanup.
+`task release VERSION=v1.2.3` publishes the existing Linux binary via GitHub
+CLI; verify that it matches the intended commit before publishing.
 
 ## Critical: Garmin API Integration
 

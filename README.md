@@ -654,6 +654,17 @@ with an empty cache.
 Running without a subcommand also starts the server. The installed
 `garmin-mcp-auth` command remains available and uses the same saved tokens.
 
+To publish the already-built Linux binary, authenticate GitHub CLI and run:
+
+```bash
+task release VERSION=v1.2.3
+```
+
+This uploads a `garmin-mcp-linux.tar.gz` archive and generates release notes.
+The binary's architecture is that of the Docker builder. Ensure the binary
+matches the current commit before publishing: the task does not rebuild it.
+New tags target the current commit; an existing remote tag retains its target.
+
 ## Running the Server
 
 ### Configuration

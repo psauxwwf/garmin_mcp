@@ -64,6 +64,62 @@ def test_task_runs_offline_tests_from_project_directory(tmp_path):
     assert len(calls.read_text().splitlines()) == 1
 
 
+@pytest.mark.parametrize(
+    "case", ["success", "missing_version", "missing_binary", "gh_error"]
+)
+def test_release_task_uses_existing_binary_without_publishing(tmp_path, case):
+    project = tmp_path / "checkout"
+    project.mkdir()
+    shutil.copy(REPO_ROOT / "Taskfile.yml", project)
+    dist = project / "dist"
+    dist.mkdir()
+    if case != "missing_binary":
+        binary = dist / "garmin-mcp"
+        binary.write_bytes(b"existing binary")
+        binary.chmod(0o755)
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "gh.json"
+    _executable(
+        bin_dir / "git",
+        "import sys\n"
+        "if sys.argv[1:] in (['rev-parse', '--verify', 'HEAD'], ['rev-parse', 'HEAD']):\n"
+        "    print('a' * 40)\n"
+        "elif sys.argv[1:] != ['check-ref-format', 'refs/tags/v1.2.3']:\n"
+        "    raise SystemExit(1)\n",
+    )
+    _executable(
+        bin_dir / "gh",
+        "import json, os, pathlib, sys, tarfile\n"
+        "args = sys.argv[1:]\n"
+        "assert args[:3] == ['release', 'create', 'v1.2.3']\n"
+        "assert args[4:] == ['--target', 'a' * 40, '--generate-notes']\n"
+        "with tarfile.open(args[3], 'r:gz') as archive:\n"
+        "    assert archive.getnames() == ['garmin-mcp']\n"
+        "    assert archive.extractfile('garmin-mcp').read() == b'existing binary'\n"
+        f"pathlib.Path({str(calls)!r}).write_text(json.dumps(args))\n"
+        "if os.environ.get('TEST_GH_ERROR'): raise SystemExit(9)\n",
+    )
+    env = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
+    env.pop("VERSION", None)
+    env.pop("RELEASE_VERSION", None)
+    if case == "gh_error":
+        env["TEST_GH_ERROR"] = "1"
+    command = ["task", "--taskfile", str(project / "Taskfile.yml"), "release"]
+    if case != "missing_version":
+        command.append("VERSION=v1.2.3")
+    result = subprocess.run(
+        command, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10
+    )
+
+    assert (result.returncode == 0) == (case == "success"), result.stderr
+    assert calls.exists() == (case in {"success", "gh_error"})
+    if calls.exists():
+        archive_path = Path(json.loads(calls.read_text())[3])
+        assert not archive_path.exists()
+
+
 def _installation_step():
     workflow = (REPO_ROOT / ".github" / "workflows" / "pr-validation.yml").read_text()
     step = workflow.split("    - name: Test package installation\n", 1)[1]

@@ -43,6 +43,30 @@ tasks:
         {{.CLI_ARGS}}
         src/garmin_mcp/__main__.py
 
+  release:
+    desc: Publish the existing Linux binary as a GitHub release.
+    requires:
+      vars: [VERSION]
+    env:
+      RELEASE_VERSION: "{{.VERSION}}"
+    preconditions:
+      - sh: command -v gh
+        msg: Install GitHub CLI first.
+      - sh: test -x dist/garmin-mcp
+        msg: Build dist/garmin-mcp first with task build.
+      - sh: git rev-parse --verify HEAD
+        msg: A Git commit is required.
+      - sh: git check-ref-format "refs/tags/$RELEASE_VERSION"
+        msg: VERSION must be a valid Git tag.
+    cmds:
+      - |
+        set -eu
+        release_dir="$(mktemp -d)"
+        trap 'rm -f "$release_dir/garmin-mcp-linux.tar.gz"; rmdir "$release_dir"' EXIT
+        tar -czf "$release_dir/garmin-mcp-linux.tar.gz" -C dist garmin-mcp
+        gh release create "$RELEASE_VERSION" "$release_dir/garmin-mcp-linux.tar.gz" \
+          --target "$(git rev-parse HEAD)" --generate-notes
+
   test:
     desc: Run offline unit and integration tests.
     cmds:
