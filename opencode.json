@@ -5,9 +5,7 @@
       "GARMIN": {
         "type": "local",
         "command": ["./dist/garmin-mcp", "serve"],
-        "timeout": {
-          "startup": 30000
-        }
+        "pool": false
       }
     }
   }
