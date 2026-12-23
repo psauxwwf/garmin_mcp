@@ -3,9 +3,10 @@ Integration tests for training module MCP tools
 
 Tests training tools using FastMCP integration with mocked Garmin API responses.
 """
+
 import pytest
 from unittest.mock import Mock
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 import json
 
@@ -35,19 +36,19 @@ def app_with_training(mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_get_progress_summary_between_dates_tool(app_with_training, mock_garmin_client):
+async def test_get_progress_summary_between_dates_tool(
+    app_with_training, mock_garmin_client
+):
     """Test get_progress_summary_between_dates tool"""
     # Setup mock
-    mock_garmin_client.get_progress_summary_between_dates.return_value = MOCK_PROGRESS_SUMMARY
+    mock_garmin_client.get_progress_summary_between_dates.return_value = (
+        MOCK_PROGRESS_SUMMARY
+    )
 
     # Call tool
     result = await app_with_training.call_tool(
         "get_progress_summary_between_dates",
-        {
-            "start_date": "2024-01-08",
-            "end_date": "2024-01-15",
-            "metric": "duration"
-        }
+        {"start_date": "2024-01-08", "end_date": "2024-01-15", "metric": "duration"},
     )
 
     # Verify
@@ -63,19 +64,20 @@ async def test_get_hill_score_tool(app_with_training, mock_garmin_client):
     # Setup mock
     hill_score = {
         "hillScore": 75,
-        "dateRange": {"start": "2024-01-08", "end": "2024-01-15"}
+        "dateRange": {"start": "2024-01-08", "end": "2024-01-15"},
     }
     mock_garmin_client.get_hill_score.return_value = hill_score
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_hill_score",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_hill_score", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     # Verify
     assert result is not None
-    mock_garmin_client.get_hill_score.assert_called_once_with("2024-01-08", "2024-01-15")
+    mock_garmin_client.get_hill_score.assert_called_once_with(
+        "2024-01-08", "2024-01-15"
+    )
 
 
 @pytest.mark.asyncio
@@ -90,13 +92,14 @@ async def test_get_endurance_score_tool(app_with_training, mock_garmin_client):
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_endurance_score",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_endurance_score", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     # Verify API was called correctly
     assert result is not None
-    mock_garmin_client.get_endurance_score.assert_called_once_with("2024-01-08", "2024-01-15")
+    mock_garmin_client.get_endurance_score.assert_called_once_with(
+        "2024-01-08", "2024-01-15"
+    )
 
     # Parse the result and verify content
     data = json.loads(result[0][0].text)
@@ -163,8 +166,7 @@ async def test_get_training_effect_tool(app_with_training, mock_garmin_client):
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_training_effect",
-        {"activity_id": 12345678901}
+        "get_training_effect", {"activity_id": 12345678901}
     )
 
     # Verify
@@ -185,10 +187,7 @@ async def test_get_hrv_data_tool(app_with_training, mock_garmin_client):
     mock_garmin_client.get_hrv_data.return_value = MOCK_HRV_DATA
 
     # Call tool
-    result = await app_with_training.call_tool(
-        "get_hrv_data",
-        {"date": "2024-01-15"}
-    )
+    result = await app_with_training.call_tool("get_hrv_data", {"date": "2024-01-15"})
 
     # Verify
     assert result is not None
@@ -203,14 +202,13 @@ async def test_get_fitnessage_data_tool(app_with_training, mock_garmin_client):
         "fitnessAge": 25,
         "chronologicalAge": 30,
         "vo2Max": 52.5,
-        "date": "2024-01-15"
+        "date": "2024-01-15",
     }
     mock_garmin_client.get_fitnessage_data.return_value = fitness_age
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_fitnessage_data",
-        {"date": "2024-01-15"}
+        "get_fitnessage_data", {"date": "2024-01-15"}
     )
 
     # Verify
@@ -244,10 +242,7 @@ async def test_request_reload_tool(app_with_training, mock_garmin_client):
     mock_garmin_client.request_reload.return_value = reload_response
 
     # Call tool
-    result = await app_with_training.call_tool(
-        "request_reload",
-        {"date": "2024-01-15"}
-    )
+    result = await app_with_training.call_tool("request_reload", {"date": "2024-01-15"})
 
     # Verify
     assert result is not None
@@ -262,8 +257,7 @@ async def test_get_training_status_tool(app_with_training, mock_garmin_client):
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_training_status",
-        {"date": "2024-01-15"}
+        "get_training_status", {"date": "2024-01-15"}
     )
 
     # Verify
@@ -461,7 +455,9 @@ async def test_get_training_load_trend_keeps_days_with_own_records(
     data = json.loads(result[0][0].text)
     assert data["days_with_data"] == 3
     assert [e["date"] for e in data["trend"]] == [
-        "2024-01-10", "2024-01-11", "2024-01-12"
+        "2024-01-10",
+        "2024-01-11",
+        "2024-01-12",
     ]
     assert [e["atl"] for e in data["trend"]] == [510, 511, 512]
 
@@ -602,9 +598,7 @@ async def test_get_training_status_preserves_status_when_readiness_fails(
     ]
     mock_garmin_client.get_training_status.return_value = {
         "mostRecentTrainingStatus": {
-            "latestTrainingStatusData": {
-                "200": {"trainingStatus": "DETRAINING"}
-            }
+            "latestTrainingStatusData": {"200": {"trainingStatus": "DETRAINING"}}
         }
     }
     mock_garmin_client.get_training_readiness.side_effect = RuntimeError("timeout")
@@ -651,7 +645,9 @@ async def test_get_training_status_rejects_wrong_readiness_device_and_date(
 async def test_get_training_status_does_not_call_readiness_when_device_lookup_fails(
     app_with_training, mock_garmin_client
 ):
-    mock_garmin_client.get_devices.side_effect = RuntimeError("device endpoint unavailable")
+    mock_garmin_client.get_devices.side_effect = RuntimeError(
+        "device endpoint unavailable"
+    )
     mock_garmin_client.get_training_status.return_value = {
         "mostRecentTrainingStatus": {
             "latestTrainingStatusData": {
@@ -1210,10 +1206,7 @@ async def test_get_lactate_threshold_tool_latest(app_with_training, mock_garmin_
     mock_garmin_client.get_lactate_threshold.return_value = MOCK_LACTATE_THRESHOLD
 
     # Call tool with no dates (gets latest)
-    result = await app_with_training.call_tool(
-        "get_lactate_threshold",
-        {}
-    )
+    result = await app_with_training.call_tool("get_lactate_threshold", {})
 
     # Verify API call
     assert result is not None
@@ -1237,8 +1230,7 @@ async def test_get_lactate_threshold_tool_range(app_with_training, mock_garmin_c
 
     # Call tool with date range
     result = await app_with_training.call_tool(
-        "get_lactate_threshold",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_lactate_threshold", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     # Verify API call
@@ -1291,10 +1283,7 @@ async def test_get_hrv_data_no_data(app_with_training, mock_garmin_client):
     mock_garmin_client.get_hrv_data.return_value = None
 
     # Call tool
-    result = await app_with_training.call_tool(
-        "get_hrv_data",
-        {"date": "2024-01-15"}
-    )
+    result = await app_with_training.call_tool("get_hrv_data", {"date": "2024-01-15"})
 
     # Verify error message is returned
     assert result is not None
@@ -1308,8 +1297,7 @@ async def test_get_training_effect_exception(app_with_training, mock_garmin_clie
 
     # Call tool
     result = await app_with_training.call_tool(
-        "get_training_effect",
-        {"activity_id": 12345678901}
+        "get_training_effect", {"activity_id": 12345678901}
     )
 
     # Verify error is handled gracefully
@@ -1375,7 +1363,9 @@ async def test_get_training_effect_403_without_list_match(
 
 
 @pytest.mark.asyncio
-async def test_get_training_status_includes_cycling_vo2_max(app_with_training, mock_garmin_client):
+async def test_get_training_status_includes_cycling_vo2_max(
+    app_with_training, mock_garmin_client
+):
     """Test that cycling VO2 max fields are surfaced when present in API response."""
     mock_garmin_client.get_training_status.return_value = MOCK_TRAINING_STATUS
 
@@ -1386,6 +1376,7 @@ async def test_get_training_status_includes_cycling_vo2_max(app_with_training, m
 
     assert result is not None
     import json
+
     text = result[0][0].text if result and result[0] else str(result)
     try:
         data = json.loads(text)
@@ -1402,8 +1393,7 @@ async def test_get_running_tolerance_tool(app_with_training, mock_garmin_client)
     mock_garmin_client.get_running_tolerance.return_value = MOCK_RUNNING_TOLERANCE_DAILY
 
     result = await app_with_training.call_tool(
-        "get_running_tolerance",
-        {"date": "2024-01-15"}
+        "get_running_tolerance", {"date": "2024-01-15"}
     )
 
     assert result is not None
@@ -1421,13 +1411,14 @@ async def test_get_running_tolerance_tool(app_with_training, mock_garmin_client)
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_empty_result_is_not_a_device_verdict(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_empty_result_is_not_a_device_verdict(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance tool when the account/device has no Running Tolerance data"""
     mock_garmin_client.get_running_tolerance.return_value = []
 
     result = await app_with_training.call_tool(
-        "get_running_tolerance",
-        {"date": "2024-01-15"}
+        "get_running_tolerance", {"date": "2024-01-15"}
     )
 
     assert result is not None
@@ -1441,8 +1432,7 @@ async def test_get_running_tolerance_error(app_with_training, mock_garmin_client
     mock_garmin_client.get_running_tolerance.side_effect = Exception("API Error")
 
     result = await app_with_training.call_tool(
-        "get_running_tolerance",
-        {"date": "2024-01-15"}
+        "get_running_tolerance", {"date": "2024-01-15"}
     )
 
     assert result is not None
@@ -1450,13 +1440,17 @@ async def test_get_running_tolerance_error(app_with_training, mock_garmin_client
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_trend_daily_sorts_by_date(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_trend_daily_sorts_by_date(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance_trend sorts the unordered daily response"""
-    mock_garmin_client.get_running_tolerance.return_value = MOCK_RUNNING_TOLERANCE_DAILY_TREND
+    mock_garmin_client.get_running_tolerance.return_value = (
+        MOCK_RUNNING_TOLERANCE_DAILY_TREND
+    )
 
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-15", "end_date": "2024-01-16", "aggregation": "daily"}
+        {"start_date": "2024-01-15", "end_date": "2024-01-16", "aggregation": "daily"},
     )
 
     assert result is not None
@@ -1476,13 +1470,17 @@ async def test_get_running_tolerance_trend_daily_sorts_by_date(app_with_training
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_trend_weekly_default(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_trend_weekly_default(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance_trend defaults to weekly aggregation"""
-    mock_garmin_client.get_running_tolerance.return_value = MOCK_RUNNING_TOLERANCE_WEEKLY
+    mock_garmin_client.get_running_tolerance.return_value = (
+        MOCK_RUNNING_TOLERANCE_WEEKLY
+    )
 
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-02", "end_date": "2024-01-15"}
+        {"start_date": "2024-01-02", "end_date": "2024-01-15"},
     )
 
     assert result is not None
@@ -1503,13 +1501,15 @@ async def test_get_running_tolerance_trend_weekly_default(app_with_training, moc
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_trend_empty_result_is_not_a_device_verdict(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_trend_empty_result_is_not_a_device_verdict(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance_trend when the account/device has no data"""
     mock_garmin_client.get_running_tolerance.return_value = []
 
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-01", "end_date": "2024-01-07"}
+        {"start_date": "2024-01-01", "end_date": "2024-01-07"},
     )
 
     assert result is not None
@@ -1524,7 +1524,7 @@ async def test_get_running_tolerance_trend_error(app_with_training, mock_garmin_
 
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-01", "end_date": "2024-01-07"}
+        {"start_date": "2024-01-01", "end_date": "2024-01-07"},
     )
 
     assert result is not None
@@ -1532,11 +1532,13 @@ async def test_get_running_tolerance_trend_error(app_with_training, mock_garmin_
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_trend_invalid_range(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_trend_invalid_range(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance_trend rejects end_date before start_date"""
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-15", "end_date": "2024-01-01"}
+        {"start_date": "2024-01-15", "end_date": "2024-01-01"},
     )
 
     assert result is not None
@@ -1545,11 +1547,13 @@ async def test_get_running_tolerance_trend_invalid_range(app_with_training, mock
 
 
 @pytest.mark.asyncio
-async def test_get_running_tolerance_trend_daily_range_too_large(app_with_training, mock_garmin_client):
+async def test_get_running_tolerance_trend_daily_range_too_large(
+    app_with_training, mock_garmin_client
+):
     """Test get_running_tolerance_trend enforces the 90-day cap for daily aggregation"""
     result = await app_with_training.call_tool(
         "get_running_tolerance_trend",
-        {"start_date": "2024-01-01", "end_date": "2024-04-15", "aggregation": "daily"}
+        {"start_date": "2024-01-01", "end_date": "2024-04-15", "aggregation": "daily"},
     )
 
     assert result is not None
@@ -1558,7 +1562,9 @@ async def test_get_running_tolerance_trend_daily_range_too_large(app_with_traini
 
 
 @pytest.mark.asyncio
-async def test_get_training_status_no_cycling_vo2_when_absent(app_with_training, mock_garmin_client):
+async def test_get_training_status_no_cycling_vo2_when_absent(
+    app_with_training, mock_garmin_client
+):
     """Test that cycling VO2 fields are omitted when the cycling subkey is missing."""
     status_without_cycling = {
         "mostRecentVO2Max": {
@@ -1574,6 +1580,7 @@ async def test_get_training_status_no_cycling_vo2_when_absent(app_with_training,
 
     assert result is not None
     import json
+
     text = result[0][0].text if result and result[0] else str(result)
     try:
         data = json.loads(text)
@@ -1607,7 +1614,9 @@ async def test_get_hrv_data_handles_null_summary(app_with_training, mock_garmin_
 
 
 @pytest.mark.asyncio
-async def test_get_progress_summary_handles_null_stats(app_with_training, mock_garmin_client):
+async def test_get_progress_summary_handles_null_stats(
+    app_with_training, mock_garmin_client
+):
     """A null `stats` block must not crash the tool.
 
     An empty range can come back with `stats` as an explicit null;
@@ -1784,7 +1793,9 @@ async def test_get_acclimation_exception(app_with_training, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_hrv_trend_uses_reported_nightly_averages(app_with_training, mock_garmin_client):
+async def test_hrv_trend_uses_reported_nightly_averages(
+    app_with_training, mock_garmin_client
+):
     """Garmin's lastNightAvg drives both daily values and the period mean."""
     mock_garmin_client.get_hrv_data.side_effect = [
         {"hrvSummary": {"lastNightAvg": 54, "lastNight": 999, "weeklyAvg": 60}},
@@ -1802,7 +1813,9 @@ async def test_hrv_trend_uses_reported_nightly_averages(app_with_training, mock_
 
 
 @pytest.mark.asyncio
-async def test_hrv_trend_averages_only_available_nights(app_with_training, mock_garmin_client):
+async def test_hrv_trend_averages_only_available_nights(
+    app_with_training, mock_garmin_client
+):
     mock_garmin_client.get_hrv_data.side_effect = [
         {"hrvSummary": {"lastNightAvg": 54}},
         None,
@@ -1831,7 +1844,9 @@ async def test_hrv_trend_without_nightly_values(app_with_training, mock_garmin_c
 
 
 @pytest.mark.asyncio
-async def test_get_training_status_handles_null_cycling_vo2(app_with_training, mock_garmin_client):
+async def test_get_training_status_handles_null_cycling_vo2(
+    app_with_training, mock_garmin_client
+):
     """Garmin returns cycling=null when no cycling estimate exists."""
     import copy
 
@@ -1855,22 +1870,27 @@ async def test_training_status_retains_monthly_load_without_status_snapshot(
     app_with_training, mock_garmin_client, status_map
 ):
     mock_garmin_client.get_devices.return_value = [
-        {"deviceId": 100, "primaryDevice": True}, {"deviceId": 200},
+        {"deviceId": 100, "primaryDevice": True},
+        {"deviceId": 200},
     ]
     mock_garmin_client.get_training_status.return_value = {
         "mostRecentTrainingStatus": {"latestTrainingStatusData": status_map},
-        "mostRecentTrainingLoadBalance": {"metricsTrainingLoadBalanceDTOMap": {
-            "200": {"deviceId": 200, "monthlyLoadAerobicLow": 999},
-            "100": {
-                "deviceId": 100,
-                "monthlyLoadAerobicLow": 400,
-                "monthlyLoadAerobicHigh": 700,
-                "monthlyLoadAnaerobic": 250,
-                "trainingBalanceFeedbackPhrase": "BALANCED",
-            },
-        }},
+        "mostRecentTrainingLoadBalance": {
+            "metricsTrainingLoadBalanceDTOMap": {
+                "200": {"deviceId": 200, "monthlyLoadAerobicLow": 999},
+                "100": {
+                    "deviceId": 100,
+                    "monthlyLoadAerobicLow": 400,
+                    "monthlyLoadAerobicHigh": 700,
+                    "monthlyLoadAnaerobic": 250,
+                    "trainingBalanceFeedbackPhrase": "BALANCED",
+                },
+            }
+        },
     }
-    result = await app_with_training.call_tool("get_training_status", {"date": "2024-01-15"})
+    result = await app_with_training.call_tool(
+        "get_training_status", {"date": "2024-01-15"}
+    )
     data = json.loads(result[0][0].text)
     assert data["load_device_id"] == 100
     assert data["monthly_load_aerobic_low"] == 400
@@ -1882,12 +1902,15 @@ async def test_training_status_retains_monthly_load_without_status_snapshot(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool, method", [
-    ("get_training_load_trend", "get_training_status"),
-    ("get_hrv_trend", "get_hrv_data"),
-    ("get_respiration_trend", "get_respiration_data"),
-    ("get_vo2max_trend", "get_training_status"),
-])
+@pytest.mark.parametrize(
+    "tool, method",
+    [
+        ("get_training_load_trend", "get_training_status"),
+        ("get_hrv_trend", "get_hrv_data"),
+        ("get_respiration_trend", "get_respiration_data"),
+        ("get_vo2max_trend", "get_training_status"),
+    ],
+)
 @pytest.mark.parametrize("status", [401, 429, 503])
 async def test_training_trends_surface_upstream_request_failures(
     app_with_training, mock_garmin_client, tool, method, status
@@ -1909,11 +1932,17 @@ async def test_training_trends_surface_upstream_request_failures(
 
 
 @pytest.mark.asyncio
-async def test_vo2_trend_stops_after_range_auth_failure(app_with_training, mock_garmin_client):
+async def test_vo2_trend_stops_after_range_auth_failure(
+    app_with_training, mock_garmin_client
+):
     from garminconnect import GarminConnectConnectionError
 
-    mock_garmin_client.garmin_connect_metrics_url = "/metrics-service/metrics/maxmet/daily"
-    mock_garmin_client.connectapi.side_effect = GarminConnectConnectionError("API Error 401 - expired")
+    mock_garmin_client.garmin_connect_metrics_url = (
+        "/metrics-service/metrics/maxmet/daily"
+    )
+    mock_garmin_client.connectapi.side_effect = GarminConnectConnectionError(
+        "API Error 401 - expired"
+    )
     result = await app_with_training.call_tool(
         "get_vo2max_trend", {"start_date": "2024-01-13", "end_date": "2024-01-15"}
     )
@@ -1926,17 +1955,25 @@ async def test_vo2_trend_stops_after_range_auth_failure(app_with_training, mock_
 async def test_vo2_trend_retains_measurement_dates_and_marks_carried_days(
     app_with_training, mock_garmin_client
 ):
-    mock_garmin_client.garmin_connect_metrics_url = "/metrics-service/metrics/maxmet/daily"
+    mock_garmin_client.garmin_connect_metrics_url = (
+        "/metrics-service/metrics/maxmet/daily"
+    )
     mock_garmin_client.connectapi.return_value = [
         {"generic": {"calendarDate": "2024-01-13", "vo2MaxPreciseValue": 47.6}},
         {"generic": {"calendarDate": "2024-01-15", "vo2MaxPreciseValue": 48.7}},
     ]
 
     def status(date):
-        return {"mostRecentVO2Max": {"generic": {
-            "calendarDate": "2024-01-13" if date < "2024-01-15" else "2024-01-15",
-            "vo2MaxPreciseValue": 47.6 if date < "2024-01-15" else 48.7,
-        }}}
+        return {
+            "mostRecentVO2Max": {
+                "generic": {
+                    "calendarDate": "2024-01-13"
+                    if date < "2024-01-15"
+                    else "2024-01-15",
+                    "vo2MaxPreciseValue": 47.6 if date < "2024-01-15" else 48.7,
+                }
+            }
+        }
 
     mock_garmin_client.get_training_status.side_effect = status
     result = await app_with_training.call_tool(
@@ -1944,7 +1981,12 @@ async def test_vo2_trend_retains_measurement_dates_and_marks_carried_days(
     )
     data = json.loads(result[0][0].text)
     assert data["data_points"] == 4  # counts displayed days, including carried values
-    assert [point.get("carried_forward", False) for point in data["trend"]] == [False, True, False, True]
+    assert [point.get("carried_forward", False) for point in data["trend"]] == [
+        False,
+        True,
+        False,
+        True,
+    ]
     assert [point["source"] for point in data["trend"]] == ["get_max_metrics"] * 4
 
 
@@ -1952,17 +1994,28 @@ async def test_vo2_trend_retains_measurement_dates_and_marks_carried_days(
 async def test_vo2_trend_carries_previous_measurement_into_requested_range(
     app_with_training, mock_garmin_client
 ):
-    mock_garmin_client.garmin_connect_metrics_url = "/metrics-service/metrics/maxmet/daily"
+    mock_garmin_client.garmin_connect_metrics_url = (
+        "/metrics-service/metrics/maxmet/daily"
+    )
     mock_garmin_client.connectapi.return_value = []
-    mock_garmin_client.get_training_status.return_value = {"mostRecentVO2Max": {"cycling": {
-        "calendarDate": "2024-01-10", "vo2MaxPreciseValue": 55.1,
-    }}}
+    mock_garmin_client.get_training_status.return_value = {
+        "mostRecentVO2Max": {
+            "cycling": {
+                "calendarDate": "2024-01-10",
+                "vo2MaxPreciseValue": 55.1,
+            }
+        }
+    }
     result = await app_with_training.call_tool(
         "get_vo2max_trend", {"start_date": "2024-01-13", "end_date": "2024-01-15"}
     )
     data = json.loads(result[0][0].text)
     assert data["sport"] == "cycling"
-    assert [point["date"] for point in data["trend"]] == ["2024-01-13", "2024-01-14", "2024-01-15"]
+    assert [point["date"] for point in data["trend"]] == [
+        "2024-01-13",
+        "2024-01-14",
+        "2024-01-15",
+    ]
     assert all(point.get("carried_forward") is True for point in data["trend"])
     assert all(point["vo2_max"] == 55.1 for point in data["trend"])
 
@@ -1971,7 +2024,9 @@ async def test_vo2_trend_carries_previous_measurement_into_requested_range(
 async def test_vo2_trend_reports_endpoint_failure_when_fallbacks_are_empty(
     app_with_training, mock_garmin_client
 ):
-    mock_garmin_client.garmin_connect_metrics_url = "/metrics-service/metrics/maxmet/daily"
+    mock_garmin_client.garmin_connect_metrics_url = (
+        "/metrics-service/metrics/maxmet/daily"
+    )
     mock_garmin_client.connectapi.side_effect = RuntimeError("range unavailable")
     mock_garmin_client.get_training_status.return_value = {}
     mock_garmin_client.get_user_profile.return_value = {}
@@ -1985,7 +2040,9 @@ async def test_vo2_trend_reports_endpoint_failure_when_fallbacks_are_empty(
 async def test_vo2_trend_discloses_recovered_endpoint_failure(
     app_with_training, mock_garmin_client
 ):
-    mock_garmin_client.garmin_connect_metrics_url = "/metrics-service/metrics/maxmet/daily"
+    mock_garmin_client.garmin_connect_metrics_url = (
+        "/metrics-service/metrics/maxmet/daily"
+    )
     mock_garmin_client.connectapi.side_effect = RuntimeError("range unavailable")
     mock_garmin_client.get_training_status.return_value = {
         "mostRecentVO2Max": {"generic": {"vo2MaxValue": 48}}
@@ -1995,7 +2052,9 @@ async def test_vo2_trend_discloses_recovered_endpoint_failure(
     )
     data = json.loads(result[0][0].text)
     assert data["latest_vo2_max"] == 48
-    assert data["request_errors"] == [{"source": "get_max_metrics", "error": "range unavailable"}]
+    assert data["request_errors"] == [
+        {"source": "get_max_metrics", "error": "range unavailable"}
+    ]
 
 
 @pytest.mark.asyncio
@@ -2004,11 +2063,17 @@ async def test_training_load_trend_stops_after_device_auth_failure(
 ):
     from garminconnect import GarminConnectConnectionError
 
-    mock_garmin_client.get_devices.side_effect = GarminConnectConnectionError("API Error 401 - expired")
-    result = await app_with_training.call_tool(
-        "get_training_load_trend", {"start_date": "2024-01-13", "end_date": "2024-01-15"}
+    mock_garmin_client.get_devices.side_effect = GarminConnectConnectionError(
+        "API Error 401 - expired"
     )
-    assert result[0][0].text == "Error retrieving training load device data: API Error 401 - expired"
+    result = await app_with_training.call_tool(
+        "get_training_load_trend",
+        {"start_date": "2024-01-13", "end_date": "2024-01-15"},
+    )
+    assert (
+        result[0][0].text
+        == "Error retrieving training load device data: API Error 401 - expired"
+    )
     mock_garmin_client.get_training_status.assert_not_called()
 
 
@@ -2018,15 +2083,25 @@ async def test_training_load_trend_surfaces_readiness_rate_limit(
 ):
     from garminconnect import GarminConnectConnectionError
 
-    mock_garmin_client.get_devices.return_value = [{"deviceId": 100, "primaryDevice": True}]
-    mock_garmin_client.get_training_status.return_value = {"mostRecentTrainingStatus": {
-        "latestTrainingStatusData": {"200": {"deviceId": 200}}
-    }}
-    mock_garmin_client.get_training_readiness.side_effect = GarminConnectConnectionError("API Error 429 - rate limited")
-    result = await app_with_training.call_tool(
-        "get_training_load_trend", {"start_date": "2024-01-13", "end_date": "2024-01-15"}
+    mock_garmin_client.get_devices.return_value = [
+        {"deviceId": 100, "primaryDevice": True}
+    ]
+    mock_garmin_client.get_training_status.return_value = {
+        "mostRecentTrainingStatus": {
+            "latestTrainingStatusData": {"200": {"deviceId": 200}}
+        }
+    }
+    mock_garmin_client.get_training_readiness.side_effect = (
+        GarminConnectConnectionError("API Error 429 - rate limited")
     )
-    assert result[0][0].text == "Error retrieving training load data for 2024-01-13: API Error 429 - rate limited"
+    result = await app_with_training.call_tool(
+        "get_training_load_trend",
+        {"start_date": "2024-01-13", "end_date": "2024-01-15"},
+    )
+    assert (
+        result[0][0].text
+        == "Error retrieving training load data for 2024-01-13: API Error 429 - rate limited"
+    )
     mock_garmin_client.get_training_readiness.assert_called_once_with("2024-01-13")
 
 
@@ -2036,10 +2111,12 @@ async def test_vo2_trend_preserves_undated_sport_alongside_dated_sport(
 ):
     mock_garmin_client.garmin_connect_metrics_url = None
     mock_garmin_client.get_training_status.side_effect = [
-        {"mostRecentVO2Max": {
-            "generic": {"vo2MaxValue": 48},
-            "cycling": {"calendarDate": "2024-01-10", "vo2MaxValue": 55},
-        }},
+        {
+            "mostRecentVO2Max": {
+                "generic": {"vo2MaxValue": 48},
+                "cycling": {"calendarDate": "2024-01-10", "vo2MaxValue": 55},
+            }
+        },
         {"mostRecentVO2Max": {"generic": {"vo2MaxValue": 48.5}}},
     ]
     result = await app_with_training.call_tool(
@@ -2077,7 +2154,10 @@ async def test_cycling_ftp_accepts_list_payload(app_with_training, mock_garmin_c
     mock_garmin_client.get_cycling_ftp.return_value = [MOCK_CYCLING_FTP]
     result = await app_with_training.call_tool("get_cycling_ftp", {})
     data = json.loads(result[0][0].text)
-    assert data["functional_threshold_power_watts"] == MOCK_CYCLING_FTP["functionalThresholdPower"]
+    assert (
+        data["functional_threshold_power_watts"]
+        == MOCK_CYCLING_FTP["functionalThresholdPower"]
+    )
     assert data["sport"] == MOCK_CYCLING_FTP["sport"]
 
 
@@ -2086,7 +2166,9 @@ async def test_hill_score_preserves_metrics_with_null_daily_scores(
     app_with_training, mock_garmin_client
 ):
     mock_garmin_client.get_hill_score.return_value = {
-        "hillScoreDTOList": None, "periodAvgScore": None, "maxScore": 74,
+        "hillScoreDTOList": None,
+        "periodAvgScore": None,
+        "maxScore": 74,
     }
     result = await app_with_training.call_tool(
         "get_hill_score", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
@@ -2120,7 +2202,9 @@ async def test_hill_score_selects_latest_calendar_date(
 
 
 @pytest.mark.asyncio
-async def test_get_endurance_score_handles_null_score_dto(app_with_training, mock_garmin_client):
+async def test_get_endurance_score_handles_null_score_dto(
+    app_with_training, mock_garmin_client
+):
     """A day without a score must not crash the tool.
 
     For days before the device computed an endurance score (and for today,
@@ -2158,11 +2242,46 @@ def _mixed_vo2_range():
     sport that recomputed, with running 41.0 -> 41.1 and cycling ending at 39.6.
     """
     return [
-        {"generic": None, "cycling": {"calendarDate": "2024-01-12", "vo2MaxValue": 39.5, "vo2MaxPreciseValue": 39.7}},
-        {"generic": {"calendarDate": "2024-01-13", "vo2MaxValue": 41.0, "vo2MaxPreciseValue": 41.0}, "cycling": None},
-        {"generic": None, "cycling": {"calendarDate": "2024-01-14", "vo2MaxValue": 39.5, "vo2MaxPreciseValue": 39.7}},
-        {"generic": {"calendarDate": "2024-01-15", "vo2MaxValue": 41.0, "vo2MaxPreciseValue": 41.1}, "cycling": None},
-        {"generic": None, "cycling": {"calendarDate": "2024-01-16", "vo2MaxValue": 39.5, "vo2MaxPreciseValue": 39.6}},
+        {
+            "generic": None,
+            "cycling": {
+                "calendarDate": "2024-01-12",
+                "vo2MaxValue": 39.5,
+                "vo2MaxPreciseValue": 39.7,
+            },
+        },
+        {
+            "generic": {
+                "calendarDate": "2024-01-13",
+                "vo2MaxValue": 41.0,
+                "vo2MaxPreciseValue": 41.0,
+            },
+            "cycling": None,
+        },
+        {
+            "generic": None,
+            "cycling": {
+                "calendarDate": "2024-01-14",
+                "vo2MaxValue": 39.5,
+                "vo2MaxPreciseValue": 39.7,
+            },
+        },
+        {
+            "generic": {
+                "calendarDate": "2024-01-15",
+                "vo2MaxValue": 41.0,
+                "vo2MaxPreciseValue": 41.1,
+            },
+            "cycling": None,
+        },
+        {
+            "generic": None,
+            "cycling": {
+                "calendarDate": "2024-01-16",
+                "vo2MaxValue": 39.5,
+                "vo2MaxPreciseValue": 39.6,
+            },
+        },
     ]
 
 
@@ -2207,7 +2326,11 @@ async def test_get_vo2max_trend_selects_cycling_on_request(
     assert data["sport"] == "cycling"
     assert data["latest_vo2_max"] == 39.6
     assert [p.get("carried_forward", False) for p in data["trend"]] == [
-        False, True, False, True, False,
+        False,
+        True,
+        False,
+        True,
+        False,
     ]
 
 

@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import garmin_mcp
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer as FastMCP
 
 
 def test_main_registers_tools_and_starts_stdio(monkeypatch):
@@ -41,11 +41,11 @@ def test_main_registers_tools_and_starts_stdio(monkeypatch):
     assert "get_workouts" in run_calls[0]["tool_names"]
 
     tools = run_calls[0]["tools"]
-    assert tools["get_devices"].annotations.readOnlyHint is True
-    assert tools["create_run_workout"].annotations.destructiveHint is False
-    assert tools["delete_workout"].annotations.destructiveHint is True
-    assert tools["schedule_workout"].annotations.idempotentHint is True
-    assert tools["set_fit_download_dir"].annotations.openWorldHint is False
+    assert tools["get_devices"].annotations.read_only_hint is True
+    assert tools["create_run_workout"].annotations.destructive_hint is False
+    assert tools["delete_workout"].annotations.destructive_hint is True
+    assert tools["schedule_workout"].annotations.idempotent_hint is True
+    assert tools["set_fit_download_dir"].annotations.open_world_hint is False
 
 
 def test_main_rejects_malformed_allowlist_before_garmin_initialization(
@@ -137,16 +137,25 @@ def test_main_profile_composes_with_allow_and_deny_lists(monkeypatch):
     monkeypatch.setenv("GARMIN_DISABLED_TOOLS", "delete_food_log,delete_custom_food")
     monkeypatch.setattr(garmin_mcp, "init_api", lambda _email, _password: Mock())
     monkeypatch.setattr(
-        FastMCP, "run", lambda self, **kwargs: run_calls.append({t.name for t in asyncio.run(self.list_tools())})
+        FastMCP,
+        "run",
+        lambda self, **kwargs: run_calls.append(
+            {t.name for t in asyncio.run(self.list_tools())}
+        ),
     )
 
     garmin_mcp.main()
 
-    expected = (TOOL_PROFILES["nutrition"] | {"get_activities"}) - {"delete_food_log", "delete_custom_food"}
+    expected = (TOOL_PROFILES["nutrition"] | {"get_activities"}) - {
+        "delete_food_log",
+        "delete_custom_food",
+    }
     assert run_calls[0] == expected
 
 
-def test_main_rejects_unknown_tool_profile_before_garmin_initialization(monkeypatch, capsys):
+def test_main_rejects_unknown_tool_profile_before_garmin_initialization(
+    monkeypatch, capsys
+):
     init_api = Mock()
     monkeypatch.setenv("GARMIN_TOOL_PROFILE", "helth")
     monkeypatch.setattr(garmin_mcp, "init_api", init_api)

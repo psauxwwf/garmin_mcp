@@ -3,6 +3,7 @@ Integration tests for activity_analysis module MCP tools
 
 Tests the get_activity_fit_data tool using mocked Garmin API and fitparse responses.
 """
+
 import datetime
 import io
 import json
@@ -12,7 +13,7 @@ import pytest
 from unittest.mock import Mock, patch, MagicMock
 from fitparse.profile import MESSAGE_TYPES
 from fitparse.records import DataMessage, FieldData
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import activity_analysis
 from garmin_mcp.activity_analysis import (
@@ -98,6 +99,7 @@ def _make_profile_fit_message(message_number, fields):
 # Basic tool behaviour
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_get_activity_fit_messages_preserves_all_message_types_and_fields(
     app_with_activity_analysis, mock_garmin_client
@@ -142,7 +144,8 @@ async def test_get_activity_fit_messages_preserves_all_message_types_and_fields(
     assert data["source"] == "garmin_original_fit"
     assert data["message_counts"] == {"exercise_title": 1, "set": 1}
     assert [message["type"] for message in data["messages"]] == [
-        "exercise_title", "set"
+        "exercise_title",
+        "set",
     ]
     assert data["messages"][0]["global_message_number"] == 264
     assert data["messages"][1]["fields"] == [
@@ -216,13 +219,9 @@ async def test_get_activity_fit_messages_resolves_standard_contextual_enums(
     ]
     assert fields_by_message[0]["category"]["value_name"] == "squat"
     assert (
-        fields_by_message[0]["category_subtype"]["value_name"]
-        == "barbell_back_squat"
+        fields_by_message[0]["category_subtype"]["value_name"] == "barbell_back_squat"
     )
-    assert (
-        fields_by_message[1]["exercise_name"]["value_name"]
-        == "barbell_back_squat"
-    )
+    assert fields_by_message[1]["exercise_name"]["value_name"] == "barbell_back_squat"
     assert fields_by_message[1]["exercise_name"]["raw_value"] == 6
 
 
@@ -264,10 +263,13 @@ async def test_get_activity_fit_messages_paginates_records(
         for bpm in (140, 141, 142)
     ]
 
-    with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp, patch(
-        "garmin_mcp.activity_analysis._serialize_fit_field",
-        wraps=activity_analysis._serialize_fit_field,
-    ) as serialize_field:
+    with (
+        patch("garmin_mcp.activity_analysis.fitparse") as mock_fp,
+        patch(
+            "garmin_mcp.activity_analysis._serialize_fit_field",
+            wraps=activity_analysis._serialize_fit_field,
+        ) as serialize_field,
+    ):
         mock_fp.FitFile.return_value = _mock_fitfile(messages)
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_messages",
@@ -785,8 +787,12 @@ async def test_get_activity_fit_messages_compact_keeps_duplicate_field_names(
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     message = _make_generic_fit_message(
         "device_info",
-        [(2, "manufacturer", "garmin", None), (2, "manufacturer", "garmin", None),
-         (27, "product", 4375, None), (28, "product", 3, None)],
+        [
+            (2, "manufacturer", "garmin", None),
+            (2, "manufacturer", "garmin", None),
+            (27, "product", 4375, None),
+            (28, "product", 3, None),
+        ],
     )
 
     text = await _call_fit_messages(
@@ -850,7 +856,8 @@ async def test_get_activity_fit_messages_returns_oversized_single_message(
 
     with patch.object(activity_analysis, "FIT_MESSAGES_MAX_RESPONSE_CHARS", 2_000):
         text = await _call_fit_messages(
-            app_with_activity_analysis, [message, message],
+            app_with_activity_analysis,
+            [message, message],
             {"message_types": ["unknown_233"]},
         )
 
@@ -883,7 +890,9 @@ async def test_get_activity_fit_messages_every_n_downsamples_records_only(
         _make_generic_fit_message("record", [(3, "heart_rate", 100 + i, "bpm")])
         for i in range(7)
     ]
-    messages.insert(3, _make_generic_fit_message("lap", [(7, "total_elapsed_time", 60.0, "s")]))
+    messages.insert(
+        3, _make_generic_fit_message("lap", [(7, "total_elapsed_time", 60.0, "s")])
+    )
 
     text = await _call_fit_messages(
         app_with_activity_analysis,
@@ -962,14 +971,26 @@ async def test_get_activity_fit_messages_device_summary_counts_reconnects(
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     messages = [
         _make_creator_device_info(ts="2026-10-26T13:11:43"),
-        _make_sensor_device_info("2026-10-26T13:11:43", 2, "antplus", 83951642, "heart_rate"),
-        _make_sensor_device_info("2026-10-26T13:12:02", 2, "bluetooth_low_energy", 3611680303, battery=59),
-        _make_sensor_device_info("2026-10-26T13:12:03", 9, "bluetooth_low_energy", 83951642, battery=59),
-        _make_sensor_device_info("2026-10-26T13:27:23", 2, "antplus", None, "heart_rate"),
-        _make_sensor_device_info("2026-10-26T13:27:28", 2, "bluetooth_low_energy", 3611680303, battery=58),
+        _make_sensor_device_info(
+            "2026-10-26T13:11:43", 2, "antplus", 83951642, "heart_rate"
+        ),
+        _make_sensor_device_info(
+            "2026-10-26T13:12:02", 2, "bluetooth_low_energy", 3611680303, battery=59
+        ),
+        _make_sensor_device_info(
+            "2026-10-26T13:12:03", 9, "bluetooth_low_energy", 83951642, battery=59
+        ),
+        _make_sensor_device_info(
+            "2026-10-26T13:27:23", 2, "antplus", None, "heart_rate"
+        ),
+        _make_sensor_device_info(
+            "2026-10-26T13:27:28", 2, "bluetooth_low_energy", 3611680303, battery=58
+        ),
         *_make_run_records(),
         _make_creator_device_info(ts="2026-10-26T13:50:50"),
-        _make_sensor_device_info("2026-10-26T13:50:50", 9, "bluetooth_low_energy", 83951642, battery=58),
+        _make_sensor_device_info(
+            "2026-10-26T13:50:50", 9, "bluetooth_low_energy", 83951642, battery=58
+        ),
     ]
 
     text = await _call_fit_messages(
@@ -978,9 +999,7 @@ async def test_get_activity_fit_messages_device_summary_counts_reconnects(
 
     data = json.loads(text)
     assert "messages" not in data and "pagination" not in data
-    sensors = {
-        (s["serial_number"], s["source_type"]): s for s in data["sensors"]
-    }
+    sensors = {(s["serial_number"], s["source_type"]): s for s in data["sensors"]}
     assert set(sensors) == {
         (83951642, "antplus"),
         (3611680303, "bluetooth_low_energy"),
@@ -1027,18 +1046,38 @@ async def test_get_activity_fit_messages_device_summary_merges_sensor_streams(
     # Shaped like 2026-11-01 with wrist heart rate off (fenix 8 fw 24.14).
     messages = [
         _make_creator_device_info(software_version=24.14, ts="2026-11-01T17:23:58"),
-        _make_sensor_device_info("2026-11-01T17:23:58", 4, "bluetooth_low_energy", 3611680303, battery=79),
-        _make_sensor_device_info("2026-11-01T17:23:59", 4, "bluetooth_low_energy", 3611680303, battery=79),
-        _make_sensor_device_info("2026-11-01T17:24:02", 4, "bluetooth_low_energy", 0x40000000, battery=79),
-        _make_sensor_device_info("2026-11-01T17:24:03", 4, "bluetooth_low_energy", 3611680303, battery=79),
-        _make_sensor_device_info("2026-11-01T17:26:00", 4, "bluetooth_low_energy", 0xE0000000, battery=79),
+        _make_sensor_device_info(
+            "2026-11-01T17:23:58", 4, "bluetooth_low_energy", 3611680303, battery=79
+        ),
+        _make_sensor_device_info(
+            "2026-11-01T17:23:59", 4, "bluetooth_low_energy", 3611680303, battery=79
+        ),
+        _make_sensor_device_info(
+            "2026-11-01T17:24:02", 4, "bluetooth_low_energy", 0x40000000, battery=79
+        ),
+        _make_sensor_device_info(
+            "2026-11-01T17:24:03", 4, "bluetooth_low_energy", 3611680303, battery=79
+        ),
+        _make_sensor_device_info(
+            "2026-11-01T17:26:00", 4, "bluetooth_low_energy", 0xE0000000, battery=79
+        ),
         _make_creator_device_info(software_version=24.14, ts="2026-11-01T17:28:59"),
-        _make_sensor_device_info("2026-11-01T17:28:59", 4, "bluetooth_low_energy", 3611680303, battery=79),
+        _make_sensor_device_info(
+            "2026-11-01T17:28:59", 4, "bluetooth_low_energy", 3611680303, battery=79
+        ),
         # US Eastern changed to EST (-05:00) at 2026-11-01 06:00 UTC.
-        _make_generic_fit_message("activity", [
-            (253, "timestamp", datetime.datetime(2026, 11, 1, 17, 28, 59), None),
-            (5, "local_timestamp", datetime.datetime(2026, 11, 1, 12, 28, 59), None),
-        ]),
+        _make_generic_fit_message(
+            "activity",
+            [
+                (253, "timestamp", datetime.datetime(2026, 11, 1, 17, 28, 59), None),
+                (
+                    5,
+                    "local_timestamp",
+                    datetime.datetime(2026, 11, 1, 12, 28, 59),
+                    None,
+                ),
+            ],
+        ),
     ]
 
     text = await _call_fit_messages(
@@ -1071,10 +1110,13 @@ async def test_get_activity_fit_messages_device_summary_merges_sensor_streams(
 def test_fit_watch_utc_offset(local, expected):
     from garmin_mcp.activity_analysis import _fit_watch_utc_offset, _format_utc_offset
 
-    activity = _make_generic_fit_message("activity", [
-        (253, "timestamp", datetime.datetime(2026, 7, 1, 10, 0), None),
-        (5, "local_timestamp", local, None),
-    ])
+    activity = _make_generic_fit_message(
+        "activity",
+        [
+            (253, "timestamp", datetime.datetime(2026, 7, 1, 10, 0), None),
+            (5, "local_timestamp", local, None),
+        ],
+    )
     offset = _fit_watch_utc_offset([activity])
     assert (offset and _format_utc_offset(offset)) == expected
 
@@ -1092,10 +1134,13 @@ async def test_get_activity_fit_messages_omits_other_high_frequency_types_by_def
         for index in range(101)
     ]
 
-    with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp, patch(
-        "garmin_mcp.activity_analysis._serialize_fit_field",
-        wraps=activity_analysis._serialize_fit_field,
-    ) as serialize_field:
+    with (
+        patch("garmin_mcp.activity_analysis.fitparse") as mock_fp,
+        patch(
+            "garmin_mcp.activity_analysis._serialize_fit_field",
+            wraps=activity_analysis._serialize_fit_field,
+        ) as serialize_field,
+    ):
         mock_fp.FitFile.return_value = _mock_fitfile(messages)
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_messages", {"activity_id": ACTIVITY_ID}
@@ -1107,8 +1152,11 @@ async def test_get_activity_fit_messages_omits_other_high_frequency_types_by_def
     assert data["omitted_high_frequency_message_types"]["unknown_233"]["count"] == 101
     assert serialize_field.call_count == 1
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_calls_download(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_calls_download(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Tool calls download_activity with ORIGINAL format"""
     from garminconnect import Garmin
 
@@ -1127,7 +1175,9 @@ async def test_get_activity_fit_data_calls_download(app_with_activity_analysis, 
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_empty_response(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_empty_response(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Tool returns friendly message when download returns empty bytes"""
     mock_garmin_client.download_activity.return_value = b""
 
@@ -1141,7 +1191,9 @@ async def test_get_activity_fit_data_empty_response(app_with_activity_analysis, 
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_none_response(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_none_response(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Tool handles None response from download_activity gracefully"""
     mock_garmin_client.download_activity.return_value = None
 
@@ -1155,7 +1207,9 @@ async def test_get_activity_fit_data_none_response(app_with_activity_analysis, m
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_error_handling(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_error_handling(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Tool returns error message when download raises an exception"""
     mock_garmin_client.download_activity.side_effect = Exception("network error")
 
@@ -1172,23 +1226,29 @@ async def test_get_activity_fit_data_error_handling(app_with_activity_analysis, 
 # Session parsing
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_session_fields(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_session_fields(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Parsed session fields appear in output"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "total_elapsed_time": 3120.0,
-        "total_distance": 56320.0,
-        "avg_power": 185,
-        "normalized_power": 210,
-        "avg_cadence": 83,
-        "avg_heart_rate": 148,
-        "avg_left_pco": 3,
-        "avg_right_pco": -8,
-        "left_right_balance": None,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "total_elapsed_time": 3120.0,
+            "total_distance": 56320.0,
+            "avg_power": 185,
+            "normalized_power": 210,
+            "avg_cadence": 83,
+            "avg_heart_rate": 148,
+            "avg_left_pco": 3,
+            "avg_right_pco": -8,
+            "left_right_balance": None,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -1231,15 +1291,22 @@ def _multisport_messages(legs=_BRICK_LEGS, with_timestamps=True):
             if power is not None:
                 fields["power"] = power
             if with_timestamps:
-                fields["timestamp"] = _TRI_START + datetime.timedelta(seconds=offset + i)
+                fields["timestamp"] = _TRI_START + datetime.timedelta(
+                    seconds=offset + i
+                )
             messages.append(_make_mock_fit_message("record", fields))
     for sport, offset, duration, _ in legs:
-        messages.append(_make_mock_fit_message("session", {
-            "sport": sport,
-            "start_time": _TRI_START + datetime.timedelta(seconds=offset),
-            "total_elapsed_time": float(duration),
-            "avg_power": 200 if sport == "cycling" else None,
-        }))
+        messages.append(
+            _make_mock_fit_message(
+                "session",
+                {
+                    "sport": sport,
+                    "start_time": _TRI_START + datetime.timedelta(seconds=offset),
+                    "total_elapsed_time": float(duration),
+                    "avg_power": 200 if sport == "cycling" else None,
+                },
+            )
+        )
     return messages
 
 
@@ -1265,7 +1332,10 @@ async def test_get_activity_fit_data_multisport_lists_every_session(
 
     assert data["multisport"] is True
     assert [s["sport"] for s in data["sessions"]] == [
-        "running", "transition", "cycling", "running"
+        "running",
+        "transition",
+        "cycling",
+        "running",
     ]
     assert data["sessions"][2]["start_time"] == "2024-06-01 08:11:00"
     assert data["sessions"][2]["total_elapsed_time_s"] == 1200.0
@@ -1314,39 +1384,53 @@ def test_primary_session_index_falls_back_to_longest_leg():
         {"sport": "cycling", "total_elapsed_time_s": 1800.0},
     ]
     assert activity_analysis._primary_session_index(sessions) == 1
-    assert activity_analysis._primary_session_index(
-        [{"sport": "swimming", "total_elapsed_time_s": 1200.0},
-         {"sport": "running", "total_elapsed_time_s": 600.0}]
-    ) == 0
+    assert (
+        activity_analysis._primary_session_index(
+            [
+                {"sport": "swimming", "total_elapsed_time_s": 1200.0},
+                {"sport": "running", "total_elapsed_time_s": 600.0},
+            ]
+        )
+        == 0
+    )
 
 
 # ---------------------------------------------------------------------------
 # Shift / DI2 parsing
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_shift_events(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_shift_events(
+    app_with_activity_analysis, mock_garmin_client
+):
     """DI2 shift events are parsed and classified correctly"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
     # Simulated record setting cadence before the shift
-    record_msg = _make_mock_fit_message("record", {
-        "cadence": 65,  # below 70 → next shift should be "reactive"
-        "power": 200,
-        "heart_rate": 150,
-        "speed": 8.5,
-        "altitude": 120.0,
-    })
+    record_msg = _make_mock_fit_message(
+        "record",
+        {
+            "cadence": 65,  # below 70 → next shift should be "reactive"
+            "power": 200,
+            "heart_rate": 150,
+            "speed": 8.5,
+            "altitude": 120.0,
+        },
+    )
 
     # gear_change_data (FIT profile layout): front=53t, front_num=2, rear=16t, rear_num=5
     # packed: (front_teeth << 24) | (front_num << 16) | (rear_teeth << 8) | rear_num
     gear_data = (53 << 24) | (2 << 16) | (16 << 8) | 5
 
-    shift_msg = _make_mock_fit_message("event", {
-        "event": "rear_gear_change",
-        "gear_change_data": gear_data,
-        "timestamp": "2024-03-02 14:23:45",
-    })
+    shift_msg = _make_mock_fit_message(
+        "event",
+        {
+            "event": "rear_gear_change",
+            "gear_change_data": gear_data,
+            "timestamp": "2024-03-02 14:23:45",
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([record_msg, shift_msg])
@@ -1359,7 +1443,7 @@ async def test_get_activity_fit_data_shift_events(app_with_activity_analysis, mo
 
     assert len(data["shifts"]) == 1
     shift = data["shifts"][0]
-    assert shift["quality"] == "reactive"          # cadence was 65 (<70)
+    assert shift["quality"] == "reactive"  # cadence was 65 (<70)
     assert shift["cadence_at_shift_rpm"] == 65
     assert shift["front_teeth"] == 53
     assert shift["rear_teeth"] == 16
@@ -1391,17 +1475,22 @@ def test_decode_gear_change_matches_fit_profile_layout():
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_proactive_shift(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_proactive_shift(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Shift at good cadence classified as proactive"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
     record_msg = _make_mock_fit_message("record", {"cadence": 88})
     gear_data = (39 << 24) | (1 << 16) | (19 << 8) | 4
-    shift_msg = _make_mock_fit_message("event", {
-        "event": "rear_gear_change",
-        "gear_change_data": gear_data,
-        "timestamp": "2024-03-02 14:30:00",
-    })
+    shift_msg = _make_mock_fit_message(
+        "event",
+        {
+            "event": "rear_gear_change",
+            "gear_change_data": gear_data,
+            "timestamp": "2024-03-02 14:30:00",
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([record_msg, shift_msg])
@@ -1416,7 +1505,9 @@ async def test_get_activity_fit_data_proactive_shift(app_with_activity_analysis,
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_shift_summary(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_shift_summary(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Shift summary statistics are computed correctly"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
@@ -1424,11 +1515,16 @@ async def test_get_activity_fit_data_shift_summary(app_with_activity_analysis, m
     # 2 reactive shifts (cadence 60), 1 proactive (cadence 85)
     for cadence, ts in [(60, "14:20:00"), (60, "14:21:00"), (85, "14:25:00")]:
         messages.append(_make_mock_fit_message("record", {"cadence": cadence}))
-        messages.append(_make_mock_fit_message("event", {
-            "event": "rear_gear_change",
-            "gear_change_data": (53 << 24) | (2 << 16) | (17 << 8) | 4,
-            "timestamp": f"2024-03-02 {ts}",
-        }))
+        messages.append(
+            _make_mock_fit_message(
+                "event",
+                {
+                    "event": "rear_gear_change",
+                    "gear_change_data": (53 << 24) | (2 << 16) | (17 << 8) | 4,
+                    "timestamp": f"2024-03-02 {ts}",
+                },
+            )
+        )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile(messages)
@@ -1482,14 +1578,22 @@ def test_shift_summary_ignores_shifts_without_timestamps():
 # Records (time series)
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_records_excluded_by_default(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_records_excluded_by_default(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Full time-series records not included unless explicitly requested"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    record_msg = _make_mock_fit_message("record", {
-        "cadence": 85, "power": 210, "heart_rate": 145,
-    })
+    record_msg = _make_mock_fit_message(
+        "record",
+        {
+            "cadence": 85,
+            "power": 210,
+            "heart_rate": 145,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([record_msg])
@@ -1503,29 +1607,34 @@ async def test_get_activity_fit_data_records_excluded_by_default(app_with_activi
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_records_included_when_requested(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_records_included_when_requested(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Full time-series records included when include_records=True"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    record_msg = _make_mock_fit_message("record", {
-        "cadence": 85,
-        "power": 210,
-        "heart_rate": 145,
-        "speed": 9.2,
-        "altitude": 130.0,
-        "timestamp": "2024-03-02 14:00:00",
-        "left_pco": 3,
-        "right_pco": -9,
-        "left_right_balance": None,
-        "left_power_phase": None,
-        "right_power_phase": None,
-    })
+    record_msg = _make_mock_fit_message(
+        "record",
+        {
+            "cadence": 85,
+            "power": 210,
+            "heart_rate": 145,
+            "speed": 9.2,
+            "altitude": 130.0,
+            "timestamp": "2024-03-02 14:00:00",
+            "left_pco": 3,
+            "right_pco": -9,
+            "left_right_balance": None,
+            "left_power_phase": None,
+            "right_power_phase": None,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([record_msg])
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_data",
-            {"activity_id": ACTIVITY_ID, "include_records": True}
+            {"activity_id": ACTIVITY_ID, "include_records": True},
         )
 
     text = result[0][0].text
@@ -1544,17 +1653,23 @@ async def test_get_activity_fit_data_records_included_when_requested(app_with_ac
 # Left/right balance decoding
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_power_balance(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_power_balance(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Left/right power balance decoded correctly from session message"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
     # Encode 47% left dominant: bit 15 not set, value = 47 * 100 = 4700
     balance_raw = 4700  # 47.0% left
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "left_right_balance": balance_raw,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "left_right_balance": balance_raw,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -1631,8 +1746,11 @@ async def test_get_activity_fit_data_session_power_phase_uses_profile_indexes(
 # No DI2 data
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_no_shifts(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_no_shifts(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Activity with no shift events returns informative shift_summary"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
@@ -1656,16 +1774,22 @@ async def test_get_activity_fit_data_no_shifts(app_with_activity_analysis, mock_
 # Variability Index
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_variability_index_session(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_variability_index_session(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Variability Index computed for session when NP and avg_power are present"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "normalized_power": 210,
-        "avg_power": 175,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "normalized_power": 210,
+            "avg_power": 175,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -1680,15 +1804,20 @@ async def test_get_activity_fit_data_variability_index_session(app_with_activity
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_variability_index_lap(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_variability_index_lap(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Variability Index computed per lap"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    lap_msg = _make_mock_fit_message("lap", {
-        "normalized_power": 240,
-        "avg_power": 200,
-        "total_elapsed_time": 1800.0,
-    })
+    lap_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "normalized_power": 240,
+            "avg_power": 200,
+            "total_elapsed_time": 1800.0,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([lap_msg])
@@ -1706,18 +1835,24 @@ async def test_get_activity_fit_data_variability_index_lap(app_with_activity_ana
 # Lap torque effectiveness + pedal smoothness
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_lap_torque_and_smoothness(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_lap_torque_and_smoothness(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Torque effectiveness and pedal smoothness included in lap data"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    lap_msg = _make_mock_fit_message("lap", {
-        "avg_left_torque_effectiveness": 82.5,
-        "avg_right_torque_effectiveness": 79.0,
-        "avg_left_pedal_smoothness": 31.2,
-        "avg_right_pedal_smoothness": 28.4,
-        "total_elapsed_time": 3600.0,
-    })
+    lap_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "avg_left_torque_effectiveness": 82.5,
+            "avg_right_torque_effectiveness": 79.0,
+            "avg_left_pedal_smoothness": 31.2,
+            "avg_right_pedal_smoothness": 28.4,
+            "total_elapsed_time": 3600.0,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([lap_msg])
@@ -1738,31 +1873,40 @@ async def test_get_activity_fit_data_lap_torque_and_smoothness(app_with_activity
 # Shift-by-terrain
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_shift_terrain_classification(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_shift_terrain_classification(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Shifts tagged with grade and summarized by terrain"""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
     # Record with climbing grade
     record_climb = _make_mock_fit_message("record", {"cadence": 75, "grade": 5.5})
     gear_data = (53 << 24) | (2 << 16) | (17 << 8) | 4
-    shift_climb = _make_mock_fit_message("event", {
-        "event": "rear_gear_change",
-        "gear_change_data": gear_data,
-        "timestamp": "2024-03-02 14:20:00",
-    })
+    shift_climb = _make_mock_fit_message(
+        "event",
+        {
+            "event": "rear_gear_change",
+            "gear_change_data": gear_data,
+            "timestamp": "2024-03-02 14:20:00",
+        },
+    )
     # Record on flat
     record_flat = _make_mock_fit_message("record", {"cadence": 90, "grade": 1.0})
-    shift_flat = _make_mock_fit_message("event", {
-        "event": "rear_gear_change",
-        "gear_change_data": gear_data,
-        "timestamp": "2024-03-02 14:21:00",
-    })
+    shift_flat = _make_mock_fit_message(
+        "event",
+        {
+            "event": "rear_gear_change",
+            "gear_change_data": gear_data,
+            "timestamp": "2024-03-02 14:21:00",
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
-        mock_fp.FitFile.return_value = _mock_fitfile([
-            record_climb, shift_climb, record_flat, shift_flat
-        ])
+        mock_fp.FitFile.return_value = _mock_fitfile(
+            [record_climb, shift_climb, record_flat, shift_flat]
+        )
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_data", {"activity_id": ACTIVITY_ID}
         )
@@ -1783,6 +1927,7 @@ async def test_get_activity_fit_data_shift_terrain_classification(app_with_activ
 # ---------------------------------------------------------------------------
 # Power Duration Curve (unit tests)
 # ---------------------------------------------------------------------------
+
 
 def test_power_duration_curve_basic():
     """PDC computes correct best power for each duration"""
@@ -1815,11 +1960,7 @@ def test_power_duration_curve_short_ride():
 def test_power_duration_curve_sliding_window():
     """PDC sliding window finds best window, not just the start"""
     # Best 5s is in the middle
-    records = (
-        [{"power_w": 100}] * 10 +
-        [{"power_w": 400}] * 5 +
-        [{"power_w": 100}] * 10
-    )
+    records = [{"power_w": 100}] * 10 + [{"power_w": 400}] * 5 + [{"power_w": 100}] * 10
     pdc = _compute_power_duration_curve(records)
     assert pdc["5s"] == 400
 
@@ -1837,17 +1978,27 @@ def _mock_power_fitfile(watts, count=60):
     [("running", 250, 1), ("cycling", 900, 2)],
 )
 async def test_power_duration_curve_filters_by_requested_activity_type(
-    app_with_activity_analysis, mock_garmin_client, activity_type, expected_watts, expected_id
+    app_with_activity_analysis,
+    mock_garmin_client,
+    activity_type,
+    expected_watts,
+    expected_id,
 ):
     """Bike power only counts toward the curve when cycling is requested."""
     mock_garmin_client.get_activities.return_value = [
-        {"activityId": 1, "startTimeLocal": "2024-06-01 08:00:00",
-         "activityType": {"typeKey": "running", "parentTypeId": 17}},
-        {"activityId": 2, "startTimeLocal": "2024-06-02 08:00:00",
-         "activityType": {"typeKey": "road_biking", "parentTypeId": 2}},
+        {
+            "activityId": 1,
+            "startTimeLocal": "2024-06-01 08:00:00",
+            "activityType": {"typeKey": "running", "parentTypeId": 17},
+        },
+        {
+            "activityId": 2,
+            "startTimeLocal": "2024-06-02 08:00:00",
+            "activityType": {"typeKey": "road_biking", "parentTypeId": 2},
+        },
     ]
-    mock_garmin_client.download_activity.side_effect = (
-        lambda activity_id, dl_fmt: b"run" if activity_id == 1 else b"ride"
+    mock_garmin_client.download_activity.side_effect = lambda activity_id, dl_fmt: (
+        b"run" if activity_id == 1 else b"ride"
     )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
@@ -1879,11 +2030,15 @@ async def test_power_duration_curve_includes_cycling_parent_subtypes(
     mock_garmin_client.download_activity.return_value = b"ride"
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.side_effect = lambda _: _mock_power_fitfile(300)
-        result = await app_with_activity_analysis.call_tool("get_power_duration_curve", {})
+        result = await app_with_activity_analysis.call_tool(
+            "get_power_duration_curve", {}
+        )
 
     data = json.loads(result[0][0].text)
     assert data["activities_analyzed"] == 4
-    assert [call.args[0] for call in mock_garmin_client.download_activity.call_args_list] == [1, 2, 3, 4]
+    assert [
+        call.args[0] for call in mock_garmin_client.download_activity.call_args_list
+    ] == [1, 2, 3, 4]
     assert data["season_bests"]["5s"]["watts"] == 300
 
 
@@ -1897,32 +2052,41 @@ async def test_power_duration_curve_requests_matching_activities_before_limiting
     activities = [
         {"activityId": i, "activityType": {"typeKey": key, "parentTypeId": parent}}
         for i, key, parent in [
-            (1, "running", 17), (2, "road_biking", 2),
-            (3, "running", 17), (4, "road_biking", 2),
+            (1, "running", 17),
+            (2, "road_biking", 2),
+            (3, "running", 17),
+            (4, "road_biking", 2),
         ]
     ]
     # Exercise the installed library's activitytype -> activityType mapping,
     # replacing only the transport so this test never contacts Garmin.
     client = Garmin()
-    client.connectapi = Mock(side_effect=lambda url, params: (
-        [a for a in activities if a["activityType"]["parentTypeId"] == 2]
-        if params.get("activityType") == "cycling" else activities
-    )[int(params["start"]):int(params["start"]) + int(params["limit"])])
+    client.connectapi = Mock(
+        side_effect=lambda url, params: (
+            [a for a in activities if a["activityType"]["parentTypeId"] == 2]
+            if params.get("activityType") == "cycling"
+            else activities
+        )[int(params["start"]) : int(params["start"]) + int(params["limit"])]
+    )
     mock_garmin_client.get_activities.side_effect = client.get_activities
     mock_garmin_client.download_activity.return_value = b"ride"
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.side_effect = lambda _: _mock_power_fitfile(300)
         result = await app_with_activity_analysis.call_tool(
-            "get_power_duration_curve", {"num_activities": 2, "activity_type": "CYCLING"}
+            "get_power_duration_curve",
+            {"num_activities": 2, "activity_type": "CYCLING"},
         )
 
     data = json.loads(result[0][0].text)
     assert data["activities_analyzed"] == 2
-    assert [call.args[0] for call in mock_garmin_client.download_activity.call_args_list] == [2, 4]
+    assert [
+        call.args[0] for call in mock_garmin_client.download_activity.call_args_list
+    ] == [2, 4]
     client.connectapi.assert_called_once_with(
         client.garmin_connect_activities,
         params={"start": "0", "limit": "2", "activityType": "cycling"},
     )
+
 
 @pytest.mark.parametrize(
     "type_key,parent_id,requested",
@@ -1938,8 +2102,11 @@ async def test_power_duration_curve_keeps_subtypes_by_parent_type_id(
 ):
     """Subtypes whose typeKey lacks the parent name still match via parentTypeId."""
     mock_garmin_client.get_activities.return_value = [
-        {"activityId": 1, "startTimeLocal": "2024-06-01 08:00:00",
-         "activityType": {"typeKey": type_key, "parentTypeId": parent_id}},
+        {
+            "activityId": 1,
+            "startTimeLocal": "2024-06-01 08:00:00",
+            "activityType": {"typeKey": type_key, "parentTypeId": parent_id},
+        },
     ]
     mock_garmin_client.download_activity.return_value = b"fit"
 
@@ -1962,8 +2129,11 @@ async def test_power_duration_curve_running_excludes_other_parent_ids(
 ):
     """A running request must not pull in a ride whose parentTypeId is 2."""
     mock_garmin_client.get_activities.return_value = [
-        {"activityId": 2, "startTimeLocal": "2024-06-02 08:00:00",
-         "activityType": {"typeKey": "virtual_ride", "parentTypeId": 2}},
+        {
+            "activityId": 2,
+            "startTimeLocal": "2024-06-02 08:00:00",
+            "activityType": {"typeKey": "virtual_ride", "parentTypeId": 2},
+        },
     ]
 
     result = await app_with_activity_analysis.call_tool(
@@ -1978,32 +2148,53 @@ async def test_power_duration_curve_running_excludes_other_parent_ids(
 # Climb detection + VAM (unit tests)
 # ---------------------------------------------------------------------------
 
+
 def _make_records(grade, power, cadence, hr, speed, altitude_start, count):
     """Build synthetic per-second records for climb testing."""
     records = []
     alt = altitude_start
     for i in range(count):
         alt += speed * grade / 100  # approximate altitude gain
-        records.append({
-            "grade_pct": grade,
-            "power_w": power,
-            "cadence_rpm": cadence,
-            "heart_rate_bpm": hr,
-            "speed_mps": speed,
-            "altitude_m": alt,
-            "timestamp": f"2024-03-02 14:{i // 60:02d}:{i % 60:02d}",
-        })
+        records.append(
+            {
+                "grade_pct": grade,
+                "power_w": power,
+                "cadence_rpm": cadence,
+                "heart_rate_bpm": hr,
+                "speed_mps": speed,
+                "altitude_m": alt,
+                "timestamp": f"2024-03-02 14:{i // 60:02d}:{i % 60:02d}",
+            }
+        )
     return records
 
 
 def test_detect_climbs_basic():
     """Climb detection identifies sustained positive grade segment"""
     # 200 seconds at 5% grade (should produce ~50m gain at 5 m/s)
-    climbing = _make_records(grade=5.0, power=280, cadence=75, hr=160, speed=5.0, altitude_start=100, count=200)
-    flat = _make_records(grade=0.5, power=180, cadence=90, hr=140, speed=8.0, altitude_start=200, count=100)
+    climbing = _make_records(
+        grade=5.0,
+        power=280,
+        cadence=75,
+        hr=160,
+        speed=5.0,
+        altitude_start=100,
+        count=200,
+    )
+    flat = _make_records(
+        grade=0.5,
+        power=180,
+        cadence=90,
+        hr=140,
+        speed=8.0,
+        altitude_start=200,
+        count=100,
+    )
     records = climbing + flat
 
-    climbs = _detect_climbs(records, min_elevation_gain_m=30, min_avg_grade_pct=3.0, min_duration_s=60)
+    climbs = _detect_climbs(
+        records, min_elevation_gain_m=30, min_avg_grade_pct=3.0, min_duration_s=60
+    )
     assert len(climbs) >= 1
     c = climbs[0]
     assert c["avg_grade_pct"] == 5.0
@@ -2013,7 +2204,15 @@ def test_detect_climbs_basic():
 
 def test_detect_climbs_none_when_flat():
     """No climbs detected on a flat ride"""
-    flat = _make_records(grade=1.0, power=200, cadence=90, hr=140, speed=9.0, altitude_start=50, count=300)
+    flat = _make_records(
+        grade=1.0,
+        power=200,
+        cadence=90,
+        hr=140,
+        speed=9.0,
+        altitude_start=50,
+        count=300,
+    )
     climbs = _detect_climbs(flat)
     assert climbs == []
 
@@ -2021,7 +2220,9 @@ def test_detect_climbs_none_when_flat():
 def test_detect_climbs_vam_calculation():
     """VAM calculation is correct: (elevation_gain / duration) * 3600"""
     # 300 seconds at 5 m/s, 5% grade → gain ≈ 75m
-    records = _make_records(grade=5.0, power=280, cadence=75, hr=155, speed=5.0, altitude_start=0, count=300)
+    records = _make_records(
+        grade=5.0, power=280, cadence=75, hr=155, speed=5.0, altitude_start=0, count=300
+    )
     climbs = _detect_climbs(records, min_elevation_gain_m=30, min_duration_s=60)
     assert len(climbs) >= 1
     # VAM should be roughly (75 / 300) * 3600 = 900 m/hr (approximate)
@@ -2031,6 +2232,7 @@ def test_detect_climbs_vam_calculation():
 # ---------------------------------------------------------------------------
 # HR drift (unit tests)
 # ---------------------------------------------------------------------------
+
 
 def test_hr_drift_significant():
     """Detects significant HR drift (decoupling) when second half HR is elevated"""
@@ -2057,10 +2259,9 @@ def test_hr_drift_interpretation_uses_drift_sign(
     second_half_hr, expected_sign, expected_interpretation
 ):
     """Only negative drift is decoupling; positive drift gets its own label."""
-    records = (
-        [{"power_w": 200, "heart_rate_bpm": 140}] * 1900
-        + [{"power_w": 200, "heart_rate_bpm": second_half_hr}] * 1900
-    )
+    records = [{"power_w": 200, "heart_rate_bpm": 140}] * 1900 + [
+        {"power_w": 200, "heart_rate_bpm": second_half_hr}
+    ] * 1900
     drift = _compute_hr_drift(records)
     assert drift is not None
     assert drift["hr_drift_pct"] * expected_sign > 5
@@ -2087,12 +2288,12 @@ def test_hr_drift_skipped_for_short_rides():
 # Temperature stats (unit tests)
 # ---------------------------------------------------------------------------
 
+
 def test_temperature_stats_basic():
     """Temperature stats computed correctly"""
-    records = (
-        [{"temperature_c": 15, "heart_rate_bpm": 140, "power_w": 220}] * 50 +
-        [{"temperature_c": 30, "heart_rate_bpm": 160, "power_w": 210}] * 50
-    )
+    records = [{"temperature_c": 15, "heart_rate_bpm": 140, "power_w": 220}] * 50 + [
+        {"temperature_c": 30, "heart_rate_bpm": 160, "power_w": 210}
+    ] * 50
     stats = _compute_temperature_stats(records)
     assert stats is not None
     assert stats["min_temp_c"] == 15
@@ -2108,13 +2309,17 @@ def test_temperature_stats_none_when_no_data():
 
 def test_temperature_stats_include_zero_power_and_skip_missing_samples():
     """Coasting contributes 0 W; missing power and 0 bpm dropouts stay excluded."""
-    records = [
-        {"temperature_c": 10, "power_w": power, "heart_rate_bpm": hr}
-        for power, hr in [(0, 0), (200, 140), (None, None)]
-    ] + [{"temperature_c": 20}] * 3 + [
-        {"temperature_c": 30, "power_w": power, "heart_rate_bpm": hr}
-        for power, hr in [(0, 0), (0, 150), (None, None)]
-    ]
+    records = (
+        [
+            {"temperature_c": 10, "power_w": power, "heart_rate_bpm": hr}
+            for power, hr in [(0, 0), (200, 140), (None, None)]
+        ]
+        + [{"temperature_c": 20}] * 3
+        + [
+            {"temperature_c": 30, "power_w": power, "heart_rate_bpm": hr}
+            for power, hr in [(0, 0), (0, 150), (None, None)]
+        ]
+    )
 
     stats = _compute_temperature_stats(records)
     assert stats["avg_power_coolest_third_w"] == 100
@@ -2125,9 +2330,18 @@ def test_temperature_stats_include_zero_power_and_skip_missing_samples():
 
 def test_temperature_stats_weight_uneven_recording_by_time():
     start = datetime.datetime(2026, 1, 1)
-    records = [{"timestamp": start, "temperature_c": 10, "heart_rate_bpm": 100, "power_w": 0}]
-    records += [{"timestamp": start + datetime.timedelta(seconds=i), "temperature_c": 30,
-                 "heart_rate_bpm": 150, "power_w": 300} for i in range(10, 20)]
+    records = [
+        {"timestamp": start, "temperature_c": 10, "heart_rate_bpm": 100, "power_w": 0}
+    ]
+    records += [
+        {
+            "timestamp": start + datetime.timedelta(seconds=i),
+            "temperature_c": 30,
+            "heart_rate_bpm": 150,
+            "power_w": 300,
+        }
+        for i in range(10, 20)
+    ]
 
     stats = _compute_temperature_stats(records)
 
@@ -2139,8 +2353,10 @@ def test_temperature_stats_weight_uneven_recording_by_time():
 
 
 def test_temperature_ties_at_boundaries_do_not_depend_on_record_order():
-    records = [{"temperature_c": 20, "heart_rate_bpm": hr, "power_w": power}
-               for hr, power in ((100, 0), (150, 300), (0, None))]
+    records = [
+        {"temperature_c": 20, "heart_rate_bpm": hr, "power_w": power}
+        for hr, power in ((100, 0), (150, 300), (0, None))
+    ]
     stats = _compute_temperature_stats(records)
 
     assert stats == _compute_temperature_stats(list(reversed(records)))
@@ -2153,8 +2369,14 @@ def test_temperature_ties_at_boundaries_do_not_depend_on_record_order():
 def test_temperature_third_can_cross_temperature_groups():
     start = datetime.datetime(2026, 1, 1)
     records = [{"timestamp": start, "temperature_c": 10, "heart_rate_bpm": 100}]
-    records += [{"timestamp": start + datetime.timedelta(seconds=i), "temperature_c": 30,
-                 "heart_rate_bpm": 150} for i in range(2, 9)]
+    records += [
+        {
+            "timestamp": start + datetime.timedelta(seconds=i),
+            "temperature_c": 30,
+            "heart_rate_bpm": 150,
+        }
+        for i in range(2, 9)
+    ]
 
     stats = _compute_temperature_stats(records)
 
@@ -2164,8 +2386,10 @@ def test_temperature_third_can_cross_temperature_groups():
 
 def test_temperature_stats_zero_duration_samples_fall_back_to_equal_weights():
     when = datetime.datetime(2026, 1, 1)
-    records = [{"timestamp": when, "temperature_c": 10},
-               {"timestamp": when, "temperature_c": 30}]
+    records = [
+        {"timestamp": when, "temperature_c": 10},
+        {"timestamp": when, "temperature_c": 30},
+    ]
     stats = _compute_temperature_stats(records)
     assert stats["avg_temp_c"] == 20
 
@@ -2174,13 +2398,18 @@ def test_temperature_stats_zero_duration_samples_fall_back_to_equal_weights():
 # Grade analysis (unit tests)
 # ---------------------------------------------------------------------------
 
+
 def test_grade_analysis_bins_correctly():
     """Grade analysis bins records into correct terrain buckets"""
     records = (
-        [{"grade_pct": 0.5, "power_w": 180, "cadence_rpm": 90, "heart_rate_bpm": 140}] * 60 +
-        [{"grade_pct": 4.5, "power_w": 280, "cadence_rpm": 75, "heart_rate_bpm": 165}] * 60 +
-        [{"grade_pct": 7.5, "power_w": 320, "cadence_rpm": 65, "heart_rate_bpm": 175}] * 60 +
-        [{"grade_pct": -4.0, "power_w": 50, "cadence_rpm": 95, "heart_rate_bpm": 120}] * 60
+        [{"grade_pct": 0.5, "power_w": 180, "cadence_rpm": 90, "heart_rate_bpm": 140}]
+        * 60
+        + [{"grade_pct": 4.5, "power_w": 280, "cadence_rpm": 75, "heart_rate_bpm": 165}]
+        * 60
+        + [{"grade_pct": 7.5, "power_w": 320, "cadence_rpm": 65, "heart_rate_bpm": 175}]
+        * 60
+        + [{"grade_pct": -4.0, "power_w": 50, "cadence_rpm": 95, "heart_rate_bpm": 120}]
+        * 60
     )
     result = _grade_analysis(records)
     assert result is not None
@@ -2229,13 +2458,23 @@ def test_power_duration_curve_counts_pauses_as_zero():
 def test_detect_climbs_uses_timestamps_for_3s_records():
     """Climb duration, VAM and distance use real elapsed time and odometer."""
     climbing = [
-        {"grade_pct": 6.0, "power_w": 300, "speed_mps": 5.0,
-         "altitude_m": 100 + 0.9 * i, "distance_m": 15.0 * i}
+        {
+            "grade_pct": 6.0,
+            "power_w": 300,
+            "speed_mps": 5.0,
+            "altitude_m": 100 + 0.9 * i,
+            "distance_m": 15.0 * i,
+        }
         for i in range(400)
     ]
     flat = [
-        {"grade_pct": 0.0, "power_w": 150, "speed_mps": 9.0,
-         "altitude_m": 100 + 0.9 * 399, "distance_m": 5985.0 + 27.0 * (i + 1)}
+        {
+            "grade_pct": 0.0,
+            "power_w": 150,
+            "speed_mps": 9.0,
+            "altitude_m": 100 + 0.9 * 399,
+            "distance_m": 5985.0 + 27.0 * (i + 1),
+        }
         for i in range(40)
     ]
     climbs = _detect_climbs(_records_every(3, climbing + flat))
@@ -2258,7 +2497,10 @@ def test_detect_climbs_flat_tolerance_is_in_seconds():
 
 def test_detect_climbs_ends_before_flat_with_missing_grade_samples():
     climbing = [{"grade_pct": 5, "altitude_m": 100 + 10 * i} for i in range(12)]
-    flat = [{"grade_pct": grade, "altitude_m": 210} for grade in (0, None, 0, None, 0, None, 0)]
+    flat = [
+        {"grade_pct": grade, "altitude_m": 210}
+        for grade in (0, None, 0, None, 0, None, 0)
+    ]
     records = _records_every(10, climbing + flat)
 
     climbs = _detect_climbs(records)
@@ -2297,9 +2539,15 @@ def test_detect_climbs_speed_distance_uses_record_spacing():
 def test_climb_averages_weight_uneven_samples_by_time():
     from garmin_mcp.activity_analysis import _record_seconds, _summarize_climb
 
-    first = _records_every(10, [{"grade_pct": 4, "power_w": 100, "cadence_rpm": 60, "heart_rate_bpm": 100}])
-    later = _records_every(1, [{"grade_pct": 8, "power_w": 300, "cadence_rpm": 100, "heart_rate_bpm": 160}] * 10,
-                           start=_RIDE_START + datetime.timedelta(seconds=10))
+    first = _records_every(
+        10, [{"grade_pct": 4, "power_w": 100, "cadence_rpm": 60, "heart_rate_bpm": 100}]
+    )
+    later = _records_every(
+        1,
+        [{"grade_pct": 8, "power_w": 300, "cadence_rpm": 100, "heart_rate_bpm": 160}]
+        * 10,
+        start=_RIDE_START + datetime.timedelta(seconds=10),
+    )
     records = first + later
     climb = _summarize_climb(records, 0, len(records) - 1, _record_seconds(records))
 
@@ -2316,10 +2564,30 @@ def test_climb_averages_handle_missing_zero_and_paused_samples():
 
     records = [
         {"timestamp": _RIDE_START, "grade_pct": 4, "power_w": 0, "cadence_rpm": None},
-        {"timestamp": _RIDE_START + datetime.timedelta(seconds=10), "grade_pct": None, "power_w": None, "cadence_rpm": 90},
-        {"timestamp": _RIDE_START + datetime.timedelta(seconds=40), "grade_pct": 10, "power_w": 200, "cadence_rpm": 0},
-        {"timestamp": _RIDE_START + datetime.timedelta(seconds=40), "grade_pct": 20, "power_w": 1000, "cadence_rpm": 100},
-        {"timestamp": _RIDE_START + datetime.timedelta(seconds=41), "grade_pct": 10, "power_w": 200, "cadence_rpm": 0},
+        {
+            "timestamp": _RIDE_START + datetime.timedelta(seconds=10),
+            "grade_pct": None,
+            "power_w": None,
+            "cadence_rpm": 90,
+        },
+        {
+            "timestamp": _RIDE_START + datetime.timedelta(seconds=40),
+            "grade_pct": 10,
+            "power_w": 200,
+            "cadence_rpm": 0,
+        },
+        {
+            "timestamp": _RIDE_START + datetime.timedelta(seconds=40),
+            "grade_pct": 20,
+            "power_w": 1000,
+            "cadence_rpm": 100,
+        },
+        {
+            "timestamp": _RIDE_START + datetime.timedelta(seconds=41),
+            "grade_pct": 10,
+            "power_w": 200,
+            "cadence_rpm": 0,
+        },
     ]
     climb = _summarize_climb(records, 0, len(records) - 1, _record_seconds(records))
 
@@ -2343,7 +2611,8 @@ def test_hr_drift_requires_60_minutes_not_3600_records():
 def test_hr_drift_weights_uneven_recording_by_time():
     first = _records_every(9, [{"power_w": 200, "heart_rate_bpm": 100}] * 400)
     second = _records_every(
-        1, [{"power_w": 200, "heart_rate_bpm": 120}] * 3600,
+        1,
+        [{"power_w": 200, "heart_rate_bpm": 120}] * 3600,
         start=_RIDE_START + datetime.timedelta(hours=1),
     )
     drift = _compute_hr_drift(first + second)
@@ -2354,11 +2623,13 @@ def test_hr_drift_weights_uneven_recording_by_time():
 def test_hr_drift_splits_sample_crossing_midpoint():
     first = _records_every(3, [{"power_w": 200, "heart_rate_bpm": 100}] * 599)
     crossing = _records_every(
-        10, [{"power_w": 200, "heart_rate_bpm": 100}],
+        10,
+        [{"power_w": 200, "heart_rate_bpm": 100}],
         start=_RIDE_START + datetime.timedelta(seconds=1797),
     )
     second = _records_every(
-        1, [{"power_w": 200, "heart_rate_bpm": 120}] * 1793,
+        1,
+        [{"power_w": 200, "heart_rate_bpm": 120}] * 1793,
         start=_RIDE_START + datetime.timedelta(seconds=1807),
     )
     drift = _compute_hr_drift(first + crossing + second)
@@ -2372,11 +2643,13 @@ def test_hr_drift_splits_sample_crossing_midpoint():
 def test_hr_drift_excludes_missing_samples_and_pause_time():
     first = _records_every(1, [{"power_w": 200, "heart_rate_bpm": 100}] * 1800)
     missing = _records_every(
-        1, [{"heart_rate_bpm": 200}] * 200,
+        1,
+        [{"heart_rate_bpm": 200}] * 200,
         start=_RIDE_START + datetime.timedelta(seconds=2100),
     )
     second = _records_every(
-        1, [{"power_w": 200, "heart_rate_bpm": 120}] * 1800,
+        1,
+        [{"power_w": 200, "heart_rate_bpm": 120}] * 1800,
         start=_RIDE_START + datetime.timedelta(seconds=2300),
     )
     drift = _compute_hr_drift(first + missing + second)
@@ -2389,9 +2662,7 @@ def test_hr_drift_excludes_missing_samples_and_pause_time():
 
 def test_grade_analysis_time_uses_record_spacing():
     """time_s per grade bin is elapsed seconds, not a record count."""
-    records = _records_every(
-        3, [{"grade_pct": 0.5}] * 100 + [{"grade_pct": 4.5}] * 50
-    )
+    records = _records_every(3, [{"grade_pct": 0.5}] * 100 + [{"grade_pct": 4.5}] * 50)
     result = _grade_analysis(records)
     assert result["flat"]["time_s"] == 300
     assert result["gentle"]["time_s"] == 150
@@ -2450,21 +2721,29 @@ async def test_power_duration_curve_tool_uses_record_timestamps(
 ):
     """get_power_duration_curve resamples each activity's records by timestamp."""
     mock_garmin_client.get_activities.return_value = [
-        {"activityId": 2, "startTimeLocal": "2024-06-01 10:00:00",
-         "activityType": {"typeKey": "road_biking", "parentTypeId": 2}},
+        {
+            "activityId": 2,
+            "startTimeLocal": "2024-06-01 10:00:00",
+            "activityType": {"typeKey": "road_biking", "parentTypeId": 2},
+        },
     ]
     mock_garmin_client.download_activity.return_value = b"ride"
     messages = [
-        _make_mock_fit_message("record", {
-            "power": 300 if i < 400 else 100,
-            "timestamp": _RIDE_START + datetime.timedelta(seconds=3 * i),
-        })
+        _make_mock_fit_message(
+            "record",
+            {
+                "power": 300 if i < 400 else 100,
+                "timestamp": _RIDE_START + datetime.timedelta(seconds=3 * i),
+            },
+        )
         for i in range(1200)
     ]
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile(messages)
-        result = await app_with_activity_analysis.call_tool("get_power_duration_curve", {})
+        result = await app_with_activity_analysis.call_tool(
+            "get_power_duration_curve", {}
+        )
 
     data = json.loads(result[0][0].text)
     assert data["season_bests"]["20min"]["watts"] == 300
@@ -2475,6 +2754,7 @@ async def test_power_duration_curve_tool_uses_record_timestamps(
 # ---------------------------------------------------------------------------
 # HRV metrics (unit tests for _compute_hrv_metrics)
 # ---------------------------------------------------------------------------
+
 
 def test_compute_hrv_metrics_returns_none_below_minimum():
     """Returns None when fewer than 10 R-R intervals."""
@@ -2516,8 +2796,11 @@ def test_compute_hrv_metrics_pnn50_zero_when_no_large_diffs():
 # HRV from FIT (integration tests through the tool)
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_fit_no_hrv_messages_produces_no_hrv_key(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_no_hrv_messages_produces_no_hrv_key(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Activities without hrv messages produce no hrv key (backwards compat)."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     record_msg = _make_mock_fit_message("record", {"heart_rate": 140})
@@ -2533,7 +2816,9 @@ async def test_fit_no_hrv_messages_produces_no_hrv_key(app_with_activity_analysi
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_summary_present_with_enough_intervals(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_summary_present_with_enough_intervals(
+    app_with_activity_analysis, mock_garmin_client
+):
     """hrv summary key appears with correct structure when >= 10 valid R-R intervals exist."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     record_msg = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:00:00"})
@@ -2557,7 +2842,9 @@ async def test_fit_hrv_summary_present_with_enough_intervals(app_with_activity_a
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_sentinel_values_filtered(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_sentinel_values_filtered(
+    app_with_activity_analysis, mock_garmin_client
+):
     """FIT sentinel values (~65.535 s) are excluded from HRV computation."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     record_msg = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:00:00"})
@@ -2575,7 +2862,9 @@ async def test_fit_hrv_sentinel_values_filtered(app_with_activity_analysis, mock
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_not_produced_below_minimum_samples(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_not_produced_below_minimum_samples(
+    app_with_activity_analysis, mock_garmin_client
+):
     """No hrv key when fewer than 10 valid R-R intervals are present."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     record_msg = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:00:00"})
@@ -2592,7 +2881,9 @@ async def test_fit_hrv_not_produced_below_minimum_samples(app_with_activity_anal
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_rr_intervals_excluded_by_default(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_rr_intervals_excluded_by_default(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Raw rr_intervals_seconds is absent when include_records is not set."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     record_msg = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:00:00"})
@@ -2610,7 +2901,9 @@ async def test_fit_hrv_rr_intervals_excluded_by_default(app_with_activity_analys
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_rr_intervals_included_when_records_requested(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_rr_intervals_included_when_records_requested(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Raw rr_intervals_seconds appears when include_records=True."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     messages = [
@@ -2625,7 +2918,7 @@ async def test_fit_hrv_rr_intervals_included_when_records_requested(app_with_act
         mock_fp.FitFile.return_value = mock_ff
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_data",
-            {"activity_id": ACTIVITY_ID, "include_records": True}
+            {"activity_id": ACTIVITY_ID, "include_records": True},
         )
 
     data = json.loads(result[0][0].text)
@@ -2635,7 +2928,9 @@ async def test_fit_hrv_rr_intervals_included_when_records_requested(app_with_act
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_per_lap_bucketing(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_per_lap_bucketing(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Per-lap HRV is computed by bucketing R-R pairs into each lap's time window."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
@@ -2647,21 +2942,32 @@ async def test_fit_hrv_per_lap_bucketing(app_with_activity_analysis, mock_garmin
     record_lap2 = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:15:00"})
     hrv_lap2 = _make_mock_fit_message("hrv", {"time": [0.6, 0.7] * 10})
 
-    lap1_msg = _make_mock_fit_message("lap", {
-        "start_time": "2026-05-15 10:00:00",
-        "total_elapsed_time": 600.0,
-    })
-    lap2_msg = _make_mock_fit_message("lap", {
-        "start_time": "2026-05-15 10:10:00",
-        "total_elapsed_time": 600.0,
-    })
+    lap1_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "start_time": "2026-05-15 10:00:00",
+            "total_elapsed_time": 600.0,
+        },
+    )
+    lap2_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "start_time": "2026-05-15 10:10:00",
+            "total_elapsed_time": 600.0,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
-        mock_fp.FitFile.return_value = _mock_fitfile([
-            record_lap1, hrv_lap1,
-            record_lap2, hrv_lap2,
-            lap1_msg, lap2_msg,
-        ])
+        mock_fp.FitFile.return_value = _mock_fitfile(
+            [
+                record_lap1,
+                hrv_lap1,
+                record_lap2,
+                hrv_lap2,
+                lap1_msg,
+                lap2_msg,
+            ]
+        )
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_data", {"activity_id": ACTIVITY_ID}
         )
@@ -2675,7 +2981,9 @@ async def test_fit_hrv_per_lap_bucketing(app_with_activity_analysis, mock_garmin
 
 
 @pytest.mark.asyncio
-async def test_fit_hrv_lap_below_minimum_gets_no_hrv(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_hrv_lap_below_minimum_gets_no_hrv(
+    app_with_activity_analysis, mock_garmin_client
+):
     """A lap with fewer than 10 R-R intervals in its window gets no hrv key."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
@@ -2685,21 +2993,32 @@ async def test_fit_hrv_lap_below_minimum_gets_no_hrv(app_with_activity_analysis,
     record_lap2 = _make_mock_fit_message("record", {"timestamp": "2026-05-15 10:15:00"})
     hrv_lap2 = _make_mock_fit_message("hrv", {"time": [0.6] * 5})  # 5 → no hrv
 
-    lap1_msg = _make_mock_fit_message("lap", {
-        "start_time": "2026-05-15 10:00:00",
-        "total_elapsed_time": 600.0,
-    })
-    lap2_msg = _make_mock_fit_message("lap", {
-        "start_time": "2026-05-15 10:10:00",
-        "total_elapsed_time": 600.0,
-    })
+    lap1_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "start_time": "2026-05-15 10:00:00",
+            "total_elapsed_time": 600.0,
+        },
+    )
+    lap2_msg = _make_mock_fit_message(
+        "lap",
+        {
+            "start_time": "2026-05-15 10:10:00",
+            "total_elapsed_time": 600.0,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
-        mock_fp.FitFile.return_value = _mock_fitfile([
-            record_lap1, hrv_lap1,
-            record_lap2, hrv_lap2,
-            lap1_msg, lap2_msg,
-        ])
+        mock_fp.FitFile.return_value = _mock_fitfile(
+            [
+                record_lap1,
+                hrv_lap1,
+                record_lap2,
+                hrv_lap2,
+                lap1_msg,
+                lap2_msg,
+            ]
+        )
         result = await app_with_activity_analysis.call_tool(
             "get_activity_fit_data", {"activity_id": ACTIVITY_ID}
         )
@@ -2713,6 +3032,7 @@ async def test_fit_hrv_lap_below_minimum_gets_no_hrv(app_with_activity_analysis,
 # ---------------------------------------------------------------------------
 # Download config / directory resolution helpers
 # ---------------------------------------------------------------------------
+
 
 def test_resolve_download_dir_prefers_output_dir_arg(monkeypatch, tmp_path):
     monkeypatch.setenv("GARMIN_FIT_DOWNLOAD_DIR", str(tmp_path / "env"))
@@ -2766,8 +3086,11 @@ def test_read_fit_config_non_dict_returns_empty(monkeypatch, tmp_path):
 # set_fit_download_dir tool
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_set_fit_download_dir_persists(app_with_activity_analysis, monkeypatch, tmp_path):
+async def test_set_fit_download_dir_persists(
+    app_with_activity_analysis, monkeypatch, tmp_path
+):
     cfg = tmp_path / "fit_config.json"
     monkeypatch.setenv("GARMIN_FIT_CONFIG", str(cfg))
     target = tmp_path / "downloads"
@@ -2785,6 +3108,7 @@ async def test_set_fit_download_dir_persists(app_with_activity_analysis, monkeyp
 # ---------------------------------------------------------------------------
 # download_activity_file tool
 # ---------------------------------------------------------------------------
+
 
 def _make_fit_zip(fit_bytes: bytes) -> bytes:
     """Build an in-memory ZIP containing a single .fit file (as Garmin returns)."""
@@ -2820,11 +3144,14 @@ async def test_download_activity_file_fit_saves_file(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("fmt,enum_attr", [
-    ("gpx", "GPX"),
-    ("tcx", "TCX"),
-    ("csv", "CSV"),
-])
+@pytest.mark.parametrize(
+    "fmt,enum_attr",
+    [
+        ("gpx", "GPX"),
+        ("tcx", "TCX"),
+        ("csv", "CSV"),
+    ],
+)
 async def test_download_activity_file_other_formats_write_raw_bytes(
     app_with_activity_analysis, mock_garmin_client, tmp_path, fmt, enum_attr
 ):
@@ -2917,27 +3244,36 @@ async def test_download_activity_file_fit_extraction_failure(
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_records_read_enhanced_altitude_and_speed(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_records_read_enhanced_altitude_and_speed(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Edge units write only enhanced_altitude/enhanced_speed; records must still carry altitude, speed and distance."""
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    modern = _make_mock_fit_message("record", {
-        "timestamp": "2026-10-07 20:15:00",
-        "power": 228,
-        "enhanced_altitude": 312.4,
-        "enhanced_speed": 2.1,
-        "distance": 7412.5,
-    })
-    legacy = _make_mock_fit_message("record", {
-        "timestamp": "2026-10-07 20:15:01",
-        "altitude": 312.9,
-        "speed": 2.0,
-    })
+    modern = _make_mock_fit_message(
+        "record",
+        {
+            "timestamp": "2026-10-07 20:15:00",
+            "power": 228,
+            "enhanced_altitude": 312.4,
+            "enhanced_speed": 2.1,
+            "distance": 7412.5,
+        },
+    )
+    legacy = _make_mock_fit_message(
+        "record",
+        {
+            "timestamp": "2026-10-07 20:15:01",
+            "altitude": 312.9,
+            "speed": 2.0,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([modern, legacy])
         result = await app_with_activity_analysis.call_tool(
-            "get_activity_fit_data", {"activity_id": ACTIVITY_ID, "include_records": True}
+            "get_activity_fit_data",
+            {"activity_id": ACTIVITY_ID, "include_records": True},
         )
 
     records = json.loads(result[0][0].text)["records"]
@@ -2949,9 +3285,13 @@ async def test_get_activity_fit_data_records_read_enhanced_altitude_and_speed(ap
 
 
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_session_reads_enhanced_speed(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_session_reads_enhanced_speed(
+    app_with_activity_analysis, mock_garmin_client
+):
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
-    session_msg = _make_mock_fit_message("session", {"enhanced_avg_speed": 5.27, "enhanced_max_speed": 15.1})
+    session_msg = _make_mock_fit_message(
+        "session", {"enhanced_avg_speed": 5.27, "enhanced_max_speed": 15.1}
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -2967,6 +3307,7 @@ async def test_get_activity_fit_data_session_reads_enhanced_speed(app_with_activ
 # ---------------------------------------------------------------------------
 # Grade derived from altitude + distance when the device writes no grade
 # ---------------------------------------------------------------------------
+
 
 def _ride_messages(grade_field: bool, altitude: bool = True, distance: bool = True):
     """1 Hz ride: 60 s flat, 400 s steady 6% climb at 5 m/s, 60 s flat.
@@ -2998,11 +3339,16 @@ def _ride_messages(grade_field: bool, altitude: bool = True, distance: bool = Tr
             fields["grade"] = grade
         messages.append(_make_mock_fit_message("record", fields))
         if t in (300, 500):
-            messages.append(_make_mock_fit_message("event", {
-                "event": "rear_gear_change",
-                "gear_change_data": gear_data,
-                "timestamp": start + datetime.timedelta(seconds=t),
-            }))
+            messages.append(
+                _make_mock_fit_message(
+                    "event",
+                    {
+                        "event": "rear_gear_change",
+                        "gear_change_data": gear_data,
+                        "timestamp": start + datetime.timedelta(seconds=t),
+                    },
+                )
+            )
     return messages
 
 
@@ -3023,7 +3369,8 @@ async def test_fit_data_derives_grade_when_device_writes_none(
     """No record grade field: climbs, grade bins and shift terrain come from
     altitude / distance instead of silently disappearing."""
     data = await _fit_data_for(
-        app_with_activity_analysis, mock_garmin_client,
+        app_with_activity_analysis,
+        mock_garmin_client,
         _ride_messages(grade_field=False),
     )
 
@@ -3036,9 +3383,8 @@ async def test_fit_data_derives_grade_when_device_writes_none(
 
     bins = data["session"]["grade_analysis"]
     assert "flat" in bins
-    climbing_s = (
-        bins.get("gentle", {}).get("time_s", 0)
-        + bins.get("moderate", {}).get("time_s", 0)
+    climbing_s = bins.get("gentle", {}).get("time_s", 0) + bins.get("moderate", {}).get(
+        "time_s", 0
     )
     assert climbing_s > 300
 
@@ -3048,10 +3394,13 @@ async def test_fit_data_derives_grade_when_device_writes_none(
 
 
 @pytest.mark.asyncio
-async def test_fit_data_keeps_device_grade(app_with_activity_analysis, mock_garmin_client):
+async def test_fit_data_keeps_device_grade(
+    app_with_activity_analysis, mock_garmin_client
+):
     """Device grade present: used as-is and labelled as device grade."""
     data = await _fit_data_for(
-        app_with_activity_analysis, mock_garmin_client,
+        app_with_activity_analysis,
+        mock_garmin_client,
         _ride_messages(grade_field=True),
     )
 
@@ -3070,7 +3419,8 @@ async def test_fit_data_no_grade_without_altitude_or_distance(
 ):
     """Without altitude or distance there is nothing to derive grade from."""
     data = await _fit_data_for(
-        app_with_activity_analysis, mock_garmin_client,
+        app_with_activity_analysis,
+        mock_garmin_client,
         _ride_messages(grade_field=False, **{missing: False}),
     )
 
@@ -3085,8 +3435,11 @@ async def test_fit_data_no_grade_without_altitude_or_distance(
 # Wrapped-around negative lap distance
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_get_activity_fit_data_wrapped_lap_distance_is_nulled(app_with_activity_analysis, mock_garmin_client):
+async def test_get_activity_fit_data_wrapped_lap_distance_is_nulled(
+    app_with_activity_analysis, mock_garmin_client
+):
     """A small negative uint32 lap distance is nulled and flagged, not reported as ~42,950 km.
 
     Live values from a fenix 8 treadmill run: a zero-length lap at a lap/stop
@@ -3095,15 +3448,21 @@ async def test_get_activity_fit_data_wrapped_lap_distance_is_nulled(app_with_act
     """
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
 
-    sane_zero_lap = _make_mock_fit_message("lap", {
-        "total_elapsed_time": 0.0,
-        "total_distance": 0.2,
-    })
-    wrapped_lap = _make_mock_fit_message("lap", {
-        "total_elapsed_time": 0.0,
-        "total_distance": 42949672.92,
-        "avg_heart_rate": 140,
-    })
+    sane_zero_lap = _make_mock_fit_message(
+        "lap",
+        {
+            "total_elapsed_time": 0.0,
+            "total_distance": 0.2,
+        },
+    )
+    wrapped_lap = _make_mock_fit_message(
+        "lap",
+        {
+            "total_elapsed_time": 0.0,
+            "total_distance": 42949672.92,
+            "avg_heart_rate": 140,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([sane_zero_lap, wrapped_lap])
@@ -3124,6 +3483,7 @@ async def test_get_activity_fit_data_wrapped_lap_distance_is_nulled(app_with_act
 # W/kg body weight lookup
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_get_activity_fit_data_uses_latest_weigh_in_before_ride(
     app_with_activity_analysis, mock_garmin_client
@@ -3138,11 +3498,14 @@ async def test_get_activity_fit_data_uses_latest_weigh_in_before_ride(
             {"calendarDate": "2024-03-05", "weight": 68000},
         ]
     }
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": "2024-03-02 14:00:00",
-        "avg_power": 210,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": "2024-03-02 14:00:00",
+            "avg_power": 210,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -3151,7 +3514,9 @@ async def test_get_activity_fit_data_uses_latest_weigh_in_before_ride(
         )
 
     data = json.loads(result[0][0].text)
-    mock_garmin_client.get_body_composition.assert_called_once_with("2023-12-03", "2024-03-02")
+    mock_garmin_client.get_body_composition.assert_called_once_with(
+        "2023-12-03", "2024-03-02"
+    )
     assert data["rider_weight_kg"] == 70.0
     assert data["rider_weight_date"] == "2024-02-27"
     assert data["session"]["avg_w_per_kg"] == 3.0
@@ -3163,11 +3528,14 @@ async def test_get_activity_fit_data_without_weigh_ins_omits_w_per_kg(
 ):
     mock_garmin_client.download_activity.return_value = b"\x00" * 20
     mock_garmin_client.get_body_composition.return_value = {"dateWeightList": []}
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": "2024-03-02 14:00:00",
-        "avg_power": 210,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": "2024-03-02 14:00:00",
+            "avg_power": 210,
+        },
+    )
 
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile([session_msg])
@@ -3185,7 +3553,9 @@ async def _fit_data_with_weigh_ins(app, client, messages, weigh_ins):
     client.get_body_composition.return_value = {"dateWeightList": weigh_ins}
     with patch("garmin_mcp.activity_analysis.fitparse") as mock_fp:
         mock_fp.FitFile.return_value = _mock_fitfile(messages)
-        result = await app.call_tool("get_activity_fit_data", {"activity_id": ACTIVITY_ID})
+        result = await app.call_tool(
+            "get_activity_fit_data", {"activity_id": ACTIVITY_ID}
+        )
     return json.loads(result[0][0].text)
 
 
@@ -3195,23 +3565,33 @@ async def test_get_activity_fit_data_weigh_in_uses_local_date_west_of_utc(
 ):
     """A 19:30 ride at UTC-6 is on 05-09 locally though its UTC start is 05-10:
     the next morning's weigh-in must not be used."""
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": datetime.datetime(2026, 5, 10, 1, 30),
-        "avg_power": 200,
-    })
-    activity_msg = _make_mock_fit_message("activity", {
-        "timestamp": datetime.datetime(2026, 5, 10, 3, 30),
-        "local_timestamp": datetime.datetime(2026, 5, 9, 21, 30),
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": datetime.datetime(2026, 5, 10, 1, 30),
+            "avg_power": 200,
+        },
+    )
+    activity_msg = _make_mock_fit_message(
+        "activity",
+        {
+            "timestamp": datetime.datetime(2026, 5, 10, 3, 30),
+            "local_timestamp": datetime.datetime(2026, 5, 9, 21, 30),
+        },
+    )
     data = await _fit_data_with_weigh_ins(
-        app_with_activity_analysis, mock_garmin_client, [session_msg, activity_msg],
+        app_with_activity_analysis,
+        mock_garmin_client,
+        [session_msg, activity_msg],
         [
             {"calendarDate": "2026-05-08", "weight": 70000},
             {"calendarDate": "2026-05-10", "weight": 80000},
         ],
     )
-    mock_garmin_client.get_body_composition.assert_called_once_with("2026-02-08", "2026-05-09")
+    mock_garmin_client.get_body_composition.assert_called_once_with(
+        "2026-02-08", "2026-05-09"
+    )
     assert data["session"]["start_date_local"] == "2026-05-09"
     assert data["rider_weight_date"] == "2026-05-08"
     assert data["rider_weight_kg"] == 70.0
@@ -3224,17 +3604,25 @@ async def test_get_activity_fit_data_weigh_in_uses_local_date_east_of_utc(
 ):
     """A 07:00 ride at UTC+9 starts on the previous UTC day: that morning's
     local weigh-in still counts."""
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": datetime.datetime(2026, 5, 9, 22, 0),
-        "avg_power": 200,
-    })
-    activity_msg = _make_mock_fit_message("activity", {
-        "timestamp": datetime.datetime(2026, 5, 10, 1, 0),
-        "local_timestamp": datetime.datetime(2026, 5, 10, 10, 0),
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": datetime.datetime(2026, 5, 9, 22, 0),
+            "avg_power": 200,
+        },
+    )
+    activity_msg = _make_mock_fit_message(
+        "activity",
+        {
+            "timestamp": datetime.datetime(2026, 5, 10, 1, 0),
+            "local_timestamp": datetime.datetime(2026, 5, 10, 10, 0),
+        },
+    )
     data = await _fit_data_with_weigh_ins(
-        app_with_activity_analysis, mock_garmin_client, [session_msg, activity_msg],
+        app_with_activity_analysis,
+        mock_garmin_client,
+        [session_msg, activity_msg],
         [
             {"calendarDate": "2026-05-01", "weight": 72000},
             {"calendarDate": "2026-05-10", "weight": 70000},
@@ -3253,13 +3641,18 @@ async def test_get_activity_fit_data_weigh_in_falls_back_to_activity_local_start
     mock_garmin_client.get_activity.return_value = {
         "summaryDTO": {"startTimeLocal": "2026-05-09T19:30:00.0"}
     }
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": datetime.datetime(2026, 5, 10, 1, 30),
-        "avg_power": 200,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": datetime.datetime(2026, 5, 10, 1, 30),
+            "avg_power": 200,
+        },
+    )
     data = await _fit_data_with_weigh_ins(
-        app_with_activity_analysis, mock_garmin_client, [session_msg],
+        app_with_activity_analysis,
+        mock_garmin_client,
+        [session_msg],
         [
             {"calendarDate": "2026-05-08", "weight": 70000},
             {"calendarDate": "2026-05-10", "weight": 80000},
@@ -3275,17 +3668,25 @@ async def test_get_activity_fit_data_ignores_implausible_utc_offset(
     app_with_activity_analysis, mock_garmin_client
 ):
     """An out-of-range offset (bad watch clock) is ignored, not applied."""
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": datetime.datetime(2026, 5, 10, 1, 30),
-        "avg_power": 200,
-    })
-    activity_msg = _make_mock_fit_message("activity", {
-        "timestamp": datetime.datetime(2026, 5, 10, 3, 30),
-        "local_timestamp": datetime.datetime(2026, 5, 11, 3, 30),
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": datetime.datetime(2026, 5, 10, 1, 30),
+            "avg_power": 200,
+        },
+    )
+    activity_msg = _make_mock_fit_message(
+        "activity",
+        {
+            "timestamp": datetime.datetime(2026, 5, 10, 3, 30),
+            "local_timestamp": datetime.datetime(2026, 5, 11, 3, 30),
+        },
+    )
     data = await _fit_data_with_weigh_ins(
-        app_with_activity_analysis, mock_garmin_client, [session_msg, activity_msg],
+        app_with_activity_analysis,
+        mock_garmin_client,
+        [session_msg, activity_msg],
         [{"calendarDate": "2026-05-10", "weight": 80000}],
     )
     assert "start_date_local" not in data["session"]
@@ -3296,13 +3697,18 @@ async def test_get_activity_fit_data_ignores_implausible_utc_offset(
 async def test_get_activity_fit_data_same_day_weigh_ins_use_latest_not_heaviest(
     app_with_activity_analysis, mock_garmin_client
 ):
-    session_msg = _make_mock_fit_message("session", {
-        "sport": "cycling",
-        "start_time": "2024-03-02 14:00:00",
-        "avg_power": 210,
-    })
+    session_msg = _make_mock_fit_message(
+        "session",
+        {
+            "sport": "cycling",
+            "start_time": "2024-03-02 14:00:00",
+            "avg_power": 210,
+        },
+    )
     data = await _fit_data_with_weigh_ins(
-        app_with_activity_analysis, mock_garmin_client, [session_msg],
+        app_with_activity_analysis,
+        mock_garmin_client,
+        [session_msg],
         [
             {"calendarDate": "2024-03-02", "date": 1000, "weight": 72000},
             {"calendarDate": "2024-03-02", "date": 2000, "weight": 70000},

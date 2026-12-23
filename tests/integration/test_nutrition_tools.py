@@ -4,11 +4,12 @@ Integration tests for nutrition module MCP tools
 Tests tools from:
 - nutrition (9 tools: 6 read + 2 write + 1 metadata)
 """
+
 import json
 from copy import deepcopy
 import pytest
 from unittest.mock import Mock, call
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 from garminconnect import GarminConnectConnectionError
 
 from garmin_mcp import nutrition
@@ -31,6 +32,7 @@ def _connection_error_with_status(status_code: int, message: str = "API error"):
 
 # get_nutrition_daily_food_log tests
 
+
 @pytest.mark.asyncio
 async def test_get_nutrition_daily_food_log(app_with_nutrition, mock_garmin_client):
     """Test get_nutrition_daily_food_log tool returns food log data"""
@@ -42,46 +44,52 @@ async def test_get_nutrition_daily_food_log(app_with_nutrition, mock_garmin_clie
                 "carbs": 27.0,
                 "fat": 0.4,
                 "protein": 1.3,
-                "mealType": "BREAKFAST"
+                "mealType": "BREAKFAST",
             }
         ],
-        "totalCalories": 105
+        "totalCalories": 105,
     }
     mock_garmin_client.connectapi.return_value = food_log
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_food_log",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_food_log", {"date": "2024-01-15"}
     )
     assert result is not None
-    mock_garmin_client.connectapi.assert_called_once_with("/nutrition-service/food/logs/2024-01-15")
+    mock_garmin_client.connectapi.assert_called_once_with(
+        "/nutrition-service/food/logs/2024-01-15"
+    )
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_daily_food_log_empty(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_daily_food_log_empty(
+    app_with_nutrition, mock_garmin_client
+):
     """Test get_nutrition_daily_food_log tool with no data"""
     mock_garmin_client.connectapi.return_value = None
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_food_log",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_food_log", {"date": "2024-01-15"}
     )
     assert "No food log data found" in result[0][0].text
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_daily_food_log_error(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_daily_food_log_error(
+    app_with_nutrition, mock_garmin_client
+):
     """Test get_nutrition_daily_food_log tool handles errors"""
     mock_garmin_client.connectapi.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_food_log",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_food_log", {"date": "2024-01-15"}
     )
     assert "Error retrieving food log data" in result[0][0].text
 
 
 # get_nutrition_summary_between_dates tests
 
+
 @pytest.mark.asyncio
-async def test_get_nutrition_summary_between_dates(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_summary_between_dates(
+    app_with_nutrition, mock_garmin_client
+):
     """Curates per-day totals and derives item_count from mealDetails.
 
     Response shape mirrors what Garmin's /nutrition-service/food/logs/range
@@ -224,7 +232,9 @@ async def test_get_nutrition_summary_between_dates_rejects_inverted_range(
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_summary_between_dates_empty(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_summary_between_dates_empty(
+    app_with_nutrition, mock_garmin_client
+):
     mock_garmin_client.connectapi.return_value = {"dailyNutritionSummaries": []}
     result = await app_with_nutrition.call_tool(
         "get_nutrition_summary_between_dates",
@@ -234,7 +244,9 @@ async def test_get_nutrition_summary_between_dates_empty(app_with_nutrition, moc
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_summary_between_dates_error(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_summary_between_dates_error(
+    app_with_nutrition, mock_garmin_client
+):
     mock_garmin_client.connectapi.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
         "get_nutrition_summary_between_dates",
@@ -244,6 +256,7 @@ async def test_get_nutrition_summary_between_dates_error(app_with_nutrition, moc
 
 
 # get_nutrition_daily_meals tests
+
 
 @pytest.mark.asyncio
 async def test_get_nutrition_daily_meals(app_with_nutrition, mock_garmin_client):
@@ -259,11 +272,12 @@ async def test_get_nutrition_daily_meals(app_with_nutrition, mock_garmin_client)
     }
     mock_garmin_client.connectapi.return_value = meals
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_meals",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_meals", {"date": "2024-01-15"}
     )
     assert result is not None
-    mock_garmin_client.connectapi.assert_called_once_with("/nutrition-service/meals/2024-01-15")
+    mock_garmin_client.connectapi.assert_called_once_with(
+        "/nutrition-service/meals/2024-01-15"
+    )
 
 
 @pytest.mark.asyncio
@@ -271,8 +285,7 @@ async def test_get_nutrition_daily_meals_empty(app_with_nutrition, mock_garmin_c
     """Test get_nutrition_daily_meals tool with no data"""
     mock_garmin_client.connectapi.return_value = None
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_meals",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_meals", {"date": "2024-01-15"}
     )
     assert "No meal data found" in result[0][0].text
 
@@ -282,13 +295,13 @@ async def test_get_nutrition_daily_meals_error(app_with_nutrition, mock_garmin_c
     """Test get_nutrition_daily_meals tool handles errors"""
     mock_garmin_client.connectapi.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_meals",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_meals", {"date": "2024-01-15"}
     )
     assert "Error retrieving meal data" in result[0][0].text
 
 
 # get_nutrition_daily_settings tests
+
 
 @pytest.mark.asyncio
 async def test_get_nutrition_daily_settings(app_with_nutrition, mock_garmin_client):
@@ -297,40 +310,44 @@ async def test_get_nutrition_daily_settings(app_with_nutrition, mock_garmin_clie
         "calorieGoal": 2000,
         "carbsGoalPercent": 50,
         "fatGoalPercent": 30,
-        "proteinGoalPercent": 20
+        "proteinGoalPercent": 20,
     }
     mock_garmin_client.connectapi.return_value = settings
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_settings",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_settings", {"date": "2024-01-15"}
     )
     assert result is not None
-    mock_garmin_client.connectapi.assert_called_once_with("/nutrition-service/settings/2024-01-15")
+    mock_garmin_client.connectapi.assert_called_once_with(
+        "/nutrition-service/settings/2024-01-15"
+    )
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_daily_settings_empty(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_daily_settings_empty(
+    app_with_nutrition, mock_garmin_client
+):
     """Test get_nutrition_daily_settings tool with no data"""
     mock_garmin_client.connectapi.return_value = None
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_settings",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_settings", {"date": "2024-01-15"}
     )
     assert "No nutrition settings found" in result[0][0].text
 
 
 @pytest.mark.asyncio
-async def test_get_nutrition_daily_settings_error(app_with_nutrition, mock_garmin_client):
+async def test_get_nutrition_daily_settings_error(
+    app_with_nutrition, mock_garmin_client
+):
     """Test get_nutrition_daily_settings tool handles errors"""
     mock_garmin_client.connectapi.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
-        "get_nutrition_daily_settings",
-        {"date": "2024-01-15"}
+        "get_nutrition_daily_settings", {"date": "2024-01-15"}
     )
     assert "Error retrieving nutrition settings" in result[0][0].text
 
 
 # get_custom_foods tests
+
 
 @pytest.mark.asyncio
 async def test_get_custom_foods(app_with_nutrition, mock_garmin_client):
@@ -361,8 +378,7 @@ async def test_get_custom_foods_with_search(app_with_nutrition, mock_garmin_clie
     """Test get_custom_foods tool with search filter"""
     mock_garmin_client.connectapi.return_value = []
     result = await app_with_nutrition.call_tool(
-        "get_custom_foods",
-        {"search": "cookie & cream/é", "start": 0, "limit": 10}
+        "get_custom_foods", {"search": "cookie & cream/é", "start": 0, "limit": 10}
     )
     assert result is not None
     mock_garmin_client.connectapi.assert_called_once_with(
@@ -393,7 +409,10 @@ async def test_get_custom_foods_forbidden_is_an_error(
         403, "localized or non-English message"
     )
     result = await app_with_nutrition.call_tool("get_custom_foods", {})
-    assert result[0][0].text == "Error retrieving custom foods: localized or non-English message"
+    assert (
+        result[0][0].text
+        == "Error retrieving custom foods: localized or non-English message"
+    )
 
 
 @pytest.mark.asyncio
@@ -412,10 +431,14 @@ async def test_get_custom_foods_unsupported_forbidden_is_unavailable(
 
 # get_custom_food_serving_units tests
 
+
 @pytest.mark.asyncio
 async def test_get_custom_food_serving_units(app_with_nutrition, mock_garmin_client):
     """Test get_custom_food_serving_units returns unit list"""
-    units = [{"unitKey": "G", "unitName": "Grams"}, {"unitKey": "ML", "unitName": "Milliliters"}]
+    units = [
+        {"unitKey": "G", "unitName": "Grams"},
+        {"unitKey": "ML", "unitName": "Milliliters"},
+    ]
     mock_garmin_client.connectapi.return_value = units
     result = await app_with_nutrition.call_tool("get_custom_food_serving_units", {})
     assert result is not None
@@ -425,7 +448,9 @@ async def test_get_custom_food_serving_units(app_with_nutrition, mock_garmin_cli
 
 
 @pytest.mark.asyncio
-async def test_get_custom_food_serving_units_error(app_with_nutrition, mock_garmin_client):
+async def test_get_custom_food_serving_units_error(
+    app_with_nutrition, mock_garmin_client
+):
     """Test get_custom_food_serving_units handles errors"""
     mock_garmin_client.connectapi.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool("get_custom_food_serving_units", {})
@@ -441,7 +466,10 @@ async def test_get_custom_food_serving_units_forbidden_is_an_error(
         403, "localized or non-English message"
     )
     result = await app_with_nutrition.call_tool("get_custom_food_serving_units", {})
-    assert result[0][0].text == "Error retrieving serving units: localized or non-English message"
+    assert (
+        result[0][0].text
+        == "Error retrieving serving units: localized or non-English message"
+    )
 
 
 @pytest.mark.asyncio
@@ -459,6 +487,7 @@ async def test_get_custom_food_serving_units_unsupported_forbidden_is_unavailabl
 
 
 # create_custom_food tests
+
 
 @pytest.mark.asyncio
 async def test_create_custom_food(app_with_nutrition, mock_garmin_client):
@@ -479,7 +508,7 @@ async def test_create_custom_food(app_with_nutrition, mock_garmin_client):
             "carbs": 20,
             "protein": 2,
             "fat": 7,
-        }
+        },
     )
     assert result is not None
     call_args = mock_garmin_client.client.put.call_args
@@ -500,8 +529,7 @@ async def test_create_custom_food_minimal(app_with_nutrition, mock_garmin_client
     """Test create_custom_food with only required fields"""
     mock_garmin_client.client.put.return_value = {}
     result = await app_with_nutrition.call_tool(
-        "create_custom_food",
-        {"food_name": "Simple Food", "calories": 100}
+        "create_custom_food", {"food_name": "Simple Food", "calories": 100}
     )
     assert "Custom food created" in result[0][0].text
     call_args = mock_garmin_client.client.put.call_args
@@ -517,8 +545,7 @@ async def test_create_custom_food_error(app_with_nutrition, mock_garmin_client):
     """Test create_custom_food handles errors"""
     mock_garmin_client.client.put.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
-        "create_custom_food",
-        {"food_name": "Test", "calories": 100}
+        "create_custom_food", {"food_name": "Test", "calories": 100}
     )
     assert "Error creating custom food" in result[0][0].text
 
@@ -536,7 +563,10 @@ async def test_create_custom_food_forbidden_is_an_error(
         {"food_name": "Test", "calories": 100},
     )
     data = json.loads(result[0][0].text)
-    assert data["message"] == "Error creating custom food: localized or non-English message"
+    assert (
+        data["message"]
+        == "Error creating custom food: localized or non-English message"
+    )
     assert data["write_committed"] is False
     assert data["status"] == "error"
 
@@ -554,7 +584,9 @@ async def test_create_custom_food_forbidden_falls_back_to_status_in_message(
         {"food_name": "Test", "calories": 100},
     )
     data = json.loads(result[0][0].text)
-    assert data["message"] == "Error creating custom food: API Error 403 - acceso denegado"
+    assert (
+        data["message"] == "Error creating custom food: API Error 403 - acceso denegado"
+    )
     assert data["upstream_status"] == 403
     assert data["write_committed"] is False
 
@@ -565,7 +597,12 @@ async def test_create_custom_food_forbidden_falls_back_to_status_in_message(
 STORED_CUSTOM_FOOD = {
     "foodMetaData": {"foodId": "abc123", "foodName": "Simple Food"},
     "nutritionContents": [
-        {"servingId": "srv456", "servingUnit": "G", "numberOfUnits": 100, "calories": 100}
+        {
+            "servingId": "srv456",
+            "servingUnit": "G",
+            "numberOfUnits": 100,
+            "calories": 100,
+        }
     ],
 }
 
@@ -592,7 +629,7 @@ async def test_update_custom_food(app_with_nutrition, mock_garmin_client):
             "carbs": 22,
             "protein": 3,
             "fat": 8,
-        }
+        },
     )
     assert result is not None
     call_args = mock_garmin_client.client.put.call_args
@@ -656,7 +693,7 @@ async def test_update_custom_food_204(app_with_nutrition, mock_garmin_client):
             "serving_id": "srv456",
             "food_name": "Simple Food",
             "calories": 100,
-        }
+        },
     )
     assert "Custom food updated" in result[0][0].text
 
@@ -673,7 +710,7 @@ async def test_update_custom_food_error(app_with_nutrition, mock_garmin_client):
             "serving_id": "srv456",
             "food_name": "Test",
             "calories": 100,
-        }
+        },
     )
     assert "Error updating custom food" in result[0][0].text
 
@@ -697,13 +734,18 @@ async def test_update_custom_food_forbidden_is_an_error(
         },
     )
     data = json.loads(result[0][0].text)
-    assert data["message"] == "Error updating custom food: localized or non-English message"
+    assert (
+        data["message"]
+        == "Error updating custom food: localized or non-English message"
+    )
     assert data["write_committed"] is False
     assert data["status"] == "error"
 
 
 @pytest.mark.asyncio
-async def test_create_custom_food_with_brand_and_micros(app_with_nutrition, mock_garmin_client):
+async def test_create_custom_food_with_brand_and_micros(
+    app_with_nutrition, mock_garmin_client
+):
     """brand_name goes to foodMetaData.brandName; new micros go to nutritionContents"""
     mock_garmin_client.client.put.return_value = {"foodMetaData": {"foodId": "x"}}
     result = await app_with_nutrition.call_tool(
@@ -729,7 +771,9 @@ async def test_create_custom_food_with_brand_and_micros(app_with_nutrition, mock
 
 
 @pytest.mark.asyncio
-async def test_create_custom_food_minimal_no_brand(app_with_nutrition, mock_garmin_client):
+async def test_create_custom_food_minimal_no_brand(
+    app_with_nutrition, mock_garmin_client
+):
     """brand_name absent → brandName key must not appear in foodMetaData"""
     mock_garmin_client.client.put.return_value = {}
     await app_with_nutrition.call_tool(
@@ -744,7 +788,9 @@ async def test_create_custom_food_minimal_no_brand(app_with_nutrition, mock_garm
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_with_brand_and_micros(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_with_brand_and_micros(
+    app_with_nutrition, mock_garmin_client
+):
     """Caller-supplied brand and micros appear in the PUT payload"""
     mock_garmin_client.connectapi.return_value = {"customFoods": [STORED_CUSTOM_FOOD]}
     mock_garmin_client.client.put.return_value = {"foodMetaData": {"foodId": "abc123"}}
@@ -773,7 +819,9 @@ async def test_update_custom_food_with_brand_and_micros(app_with_nutrition, mock
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_preserves_brand_and_micros(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_preserves_brand_and_micros(
+    app_with_nutrition, mock_garmin_client
+):
     """When brand and micros are omitted, the merge carries them from the existing record."""
     # Real API returns nutritionContents values as numbers (not strings).
     existing_food = {
@@ -821,12 +869,18 @@ async def test_update_custom_food_preserves_brand_and_micros(app_with_nutrition,
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_brand_overrides_existing(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_brand_overrides_existing(
+    app_with_nutrition, mock_garmin_client
+):
     """Caller-supplied brand_name replaces the existing one"""
     existing_food = {
         "customFoods": [
             {
-                "foodMetaData": {"foodId": "abc123", "foodName": "Food", "brandName": "OldBrand"},
+                "foodMetaData": {
+                    "foodId": "abc123",
+                    "foodName": "Food",
+                    "brandName": "OldBrand",
+                },
                 "nutritionContents": [{"servingId": "srv456", "calories": 100}],
             }
         ]
@@ -849,7 +903,9 @@ async def test_update_custom_food_brand_overrides_existing(app_with_nutrition, m
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_preserves_serving_basis(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_preserves_serving_basis(
+    app_with_nutrition, mock_garmin_client
+):
     """serving_unit/number_of_units are omittable and preserved from the existing record.
 
     Regression: these params used to default to "G"/100, so omitting them on a
@@ -861,7 +917,12 @@ async def test_update_custom_food_preserves_serving_basis(app_with_nutrition, mo
             {
                 "foodMetaData": {"foodId": "abc123", "foodName": "NA Beer"},
                 "nutritionContents": [
-                    {"servingId": "srv456", "servingUnit": "ML", "numberOfUnits": 355, "calories": 90}
+                    {
+                        "servingId": "srv456",
+                        "servingUnit": "ML",
+                        "numberOfUnits": 355,
+                        "calories": 90,
+                    }
                 ],
             }
         ]
@@ -885,14 +946,21 @@ async def test_update_custom_food_preserves_serving_basis(app_with_nutrition, mo
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_overrides_serving_basis(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_overrides_serving_basis(
+    app_with_nutrition, mock_garmin_client
+):
     """Caller-supplied serving_unit/number_of_units replace the existing basis."""
     existing_food = {
         "customFoods": [
             {
                 "foodMetaData": {"foodId": "abc123", "foodName": "NA Beer"},
                 "nutritionContents": [
-                    {"servingId": "srv456", "servingUnit": "ML", "numberOfUnits": 355, "calories": 90}
+                    {
+                        "servingId": "srv456",
+                        "servingUnit": "ML",
+                        "numberOfUnits": 355,
+                        "calories": 90,
+                    }
                 ],
             }
         ]
@@ -917,14 +985,21 @@ async def test_update_custom_food_overrides_serving_basis(app_with_nutrition, mo
 
 
 @pytest.mark.asyncio
-async def test_update_custom_food_partial_serving_override(app_with_nutrition, mock_garmin_client):
+async def test_update_custom_food_partial_serving_override(
+    app_with_nutrition, mock_garmin_client
+):
     """Passing only number_of_units preserves the existing servingUnit."""
     existing_food = {
         "customFoods": [
             {
                 "foodMetaData": {"foodId": "abc123", "foodName": "NA Beer"},
                 "nutritionContents": [
-                    {"servingId": "srv456", "servingUnit": "ML", "numberOfUnits": 355, "calories": 90}
+                    {
+                        "servingId": "srv456",
+                        "servingUnit": "ML",
+                        "numberOfUnits": 355,
+                        "calories": 90,
+                    }
                 ],
             }
         ]
@@ -971,7 +1046,10 @@ async def test_update_custom_food_refuses_without_existing_record(
     assert "could not read the current record for food_id abc123" in result[0][0].text
     mock_garmin_client.client.put.assert_not_called()
     # Searched by name, then fell back to the unfiltered list.
-    searches = [c.kwargs["params"]["searchExpression"] for c in mock_garmin_client.connectapi.call_args_list]
+    searches = [
+        c.kwargs["params"]["searchExpression"]
+        for c in mock_garmin_client.connectapi.call_args_list
+    ]
     assert searches == ["Simple Food", ""]
 
 
@@ -984,7 +1062,12 @@ async def test_update_custom_food_refuses_when_lookup_fails(
 
     result = await app_with_nutrition.call_tool(
         "update_custom_food",
-        {"food_id": "abc123", "serving_id": "srv456", "food_name": "Simple Food", "calories": 100},
+        {
+            "food_id": "abc123",
+            "serving_id": "srv456",
+            "food_name": "Simple Food",
+            "calories": 100,
+        },
     )
 
     assert "could not read the current record" in result[0][0].text
@@ -1023,7 +1106,9 @@ def _custom_food_catalog(*foods):
     def connectapi(url, params=None):
         term = params["searchExpression"].lower()
         hits = [f for f in foods if term in f["foodMetaData"]["foodName"].lower()]
-        return {"customFoods": hits[params["start"]:params["start"] + params["limit"]]}
+        return {
+            "customFoods": hits[params["start"] : params["start"] + params["limit"]]
+        }
 
     return connectapi
 
@@ -1038,7 +1123,11 @@ async def test_update_custom_food_rename_preserves_omitted_fields(
     and the full-replace PUT wiped brand, macros and serving size.
     """
     stored = {
-        "foodMetaData": {"foodId": "abc123", "foodName": "Protein Shake", "brandName": "Acme"},
+        "foodMetaData": {
+            "foodId": "abc123",
+            "foodName": "Protein Shake",
+            "brandName": "Acme",
+        },
         "nutritionContents": [
             {
                 "servingId": "srv456",
@@ -1056,7 +1145,12 @@ async def test_update_custom_food_rename_preserves_omitted_fields(
 
     result = await app_with_nutrition.call_tool(
         "update_custom_food",
-        {"food_id": "abc123", "serving_id": "srv456", "food_name": "Vanilla Whey", "calories": 160},
+        {
+            "food_id": "abc123",
+            "serving_id": "srv456",
+            "food_name": "Vanilla Whey",
+            "calories": 160,
+        },
     )
 
     assert "Custom food updated" in result[0][0].text
@@ -1084,7 +1178,11 @@ async def test_update_custom_food_finds_record_beyond_first_page(
         for i in range(25)
     ]
     stored = {
-        "foodMetaData": {"foodId": "abc123", "foodName": "Old Name", "brandName": "Acme"},
+        "foodMetaData": {
+            "foodId": "abc123",
+            "foodName": "Old Name",
+            "brandName": "Acme",
+        },
         "nutritionContents": [{"servingId": "srv456", "calories": 90, "fat": 3}],
     }
     mock_garmin_client.connectapi.side_effect = _custom_food_catalog(*others, stored)
@@ -1092,7 +1190,12 @@ async def test_update_custom_food_finds_record_beyond_first_page(
 
     await app_with_nutrition.call_tool(
         "update_custom_food",
-        {"food_id": "abc123", "serving_id": "srv456", "food_name": "New Name", "calories": 90},
+        {
+            "food_id": "abc123",
+            "serving_id": "srv456",
+            "food_name": "New Name",
+            "calories": 90,
+        },
     )
 
     payload = mock_garmin_client.client.put.call_args[1]["json"]
@@ -1102,15 +1205,31 @@ async def test_update_custom_food_finds_record_beyond_first_page(
 
 MOCK_MEALS = {
     "meals": [
-        {"mealId": 20249, "mealName": "BREAKFAST", "startTime": "06:00:00", "endTime": "09:00:00"},
-        {"mealId": 20250, "mealName": "LUNCH", "startTime": "11:00:00", "endTime": "14:00:00"},
-        {"mealId": 20251, "mealName": "DINNER", "startTime": "18:00:00", "endTime": "21:00:00"},
+        {
+            "mealId": 20249,
+            "mealName": "BREAKFAST",
+            "startTime": "06:00:00",
+            "endTime": "09:00:00",
+        },
+        {
+            "mealId": 20250,
+            "mealName": "LUNCH",
+            "startTime": "11:00:00",
+            "endTime": "14:00:00",
+        },
+        {
+            "mealId": 20251,
+            "mealName": "DINNER",
+            "startTime": "18:00:00",
+            "endTime": "21:00:00",
+        },
         {"mealId": 20252, "mealName": "SNACKS"},
     ]
 }
 
 
 # log_food tests
+
 
 @pytest.mark.asyncio
 async def test_log_food(app_with_nutrition, mock_garmin_client):
@@ -1127,7 +1246,7 @@ async def test_log_food(app_with_nutrition, mock_garmin_client):
             "carbs": 3,
             "protein": 40,
             "fat": 4,
-        }
+        },
     )
     assert result is not None
     mock_garmin_client.connectapi.assert_called_once_with(
@@ -1166,7 +1285,7 @@ async def test_log_food_falls_back_to_snacks(app_with_nutrition, mock_garmin_cli
             "carbs": 27,
             "protein": 5,
             "fat": 3,
-        }
+        },
     )
     assert "Food logged successfully" in result[0][0].text
     payload = mock_garmin_client.client.put.call_args[1]["json"]
@@ -1189,15 +1308,13 @@ async def test_log_food_error(app_with_nutrition, mock_garmin_client):
             "carbs": 10,
             "protein": 5,
             "fat": 2,
-        }
+        },
     )
     assert "Error logging food" in result[0][0].text
 
 
 @pytest.mark.asyncio
-async def test_log_food_forbidden_is_an_error(
-    app_with_nutrition, mock_garmin_client
-):
+async def test_log_food_forbidden_is_an_error(app_with_nutrition, mock_garmin_client):
     """Test log_food preserves generic Garmin 403 failures"""
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
     mock_garmin_client.client.put.side_effect = GarminConnectConnectionError(
@@ -1243,12 +1360,12 @@ async def test_log_food_without_meal_windows_is_unavailable(
     )
 
     assert result[0][0].text == (
-        "No nutrition meal windows found for 2024-01-15; "
-        "cannot log food at '12:00:00'."
+        "No nutrition meal windows found for 2024-01-15; cannot log food at '12:00:00'."
     )
 
 
 # log_custom_food tests
+
 
 @pytest.mark.asyncio
 async def test_log_custom_food(app_with_nutrition, mock_garmin_client):
@@ -1263,7 +1380,7 @@ async def test_log_custom_food(app_with_nutrition, mock_garmin_client):
             "food_id": "abc123",
             "serving_id": "srv456",
             "serving_qty": 3,
-        }
+        },
     )
     assert result is not None
     mock_garmin_client.connectapi.assert_called_once_with(
@@ -1286,7 +1403,9 @@ async def test_log_custom_food(app_with_nutrition, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_log_custom_food_falls_back_to_snacks(app_with_nutrition, mock_garmin_client):
+async def test_log_custom_food_falls_back_to_snacks(
+    app_with_nutrition, mock_garmin_client
+):
     """Test log_custom_food falls back to SNACKS when time doesn't match any window"""
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
     mock_garmin_client.client.put.return_value = {}
@@ -1297,7 +1416,7 @@ async def test_log_custom_food_falls_back_to_snacks(app_with_nutrition, mock_gar
             "meal_time": "10:00:00",  # between BREAKFAST and LUNCH, no match → SNACKS
             "food_id": "abc123",
             "serving_id": "srv456",
-        }
+        },
     )
     assert "Food logged successfully" in result[0][0].text
     payload = mock_garmin_client.client.put.call_args[1]["json"]
@@ -1317,7 +1436,7 @@ async def test_log_custom_food_error(app_with_nutrition, mock_garmin_client):
             "meal_time": "12:00:00",
             "food_id": "abc123",
             "serving_id": "srv456",
-        }
+        },
     )
     assert "Error logging food" in result[0][0].text
 
@@ -1349,6 +1468,7 @@ async def test_log_custom_food_forbidden_is_an_error(
 
 # delete_custom_food tests
 
+
 @pytest.mark.asyncio
 async def test_delete_custom_food(app_with_nutrition, mock_garmin_client):
     """Test delete_custom_food calls DELETE /customFood/{foodId} and returns success"""
@@ -1378,19 +1498,26 @@ async def test_delete_custom_food_error(app_with_nutrition, mock_garmin_client):
 
 # delete_food_log tests
 
+
 @pytest.mark.asyncio
 async def test_delete_food_log(app_with_nutrition, mock_garmin_client):
     """Test delete_food_log removes a food log entry using date + hex UUID"""
     mock_garmin_client.client.delete.return_value = {}
     result = await app_with_nutrition.call_tool(
         "delete_food_log",
-        {"confirm": True, "log_id": "581f7dc8797f421f8d7eea83e5d2c939", "meal_date": "2024-01-15"}
+        {
+            "confirm": True,
+            "log_id": "581f7dc8797f421f8d7eea83e5d2c939",
+            "meal_date": "2024-01-15",
+        },
     )
     assert "success" in result[0][0].text
     assert "581f7dc8797f421f8d7eea83e5d2c939" in result[0][0].text
     mock_garmin_client.client.delete.assert_called_once_with(
-        "connectapi", "/nutrition-service/food/logs/2024-01-15",
-        json={"logIds": ["581f7dc8797f421f8d7eea83e5d2c939"]}, api=True
+        "connectapi",
+        "/nutrition-service/food/logs/2024-01-15",
+        json={"logIds": ["581f7dc8797f421f8d7eea83e5d2c939"]},
+        api=True,
     )
 
 
@@ -1400,7 +1527,7 @@ async def test_delete_food_log_error(app_with_nutrition, mock_garmin_client):
     mock_garmin_client.client.delete.side_effect = Exception("API error")
     result = await app_with_nutrition.call_tool(
         "delete_food_log",
-        {"confirm": True, "log_id": "99001", "meal_date": "2024-01-15"}
+        {"confirm": True, "log_id": "99001", "meal_date": "2024-01-15"},
     )
     assert "Error deleting food log" in result[0][0].text
 
@@ -1462,7 +1589,7 @@ async def test_upsert_and_log_existing_food(app_with_nutrition, mock_garmin_clie
     """Test upsert_and_log finds existing food and logs it without creating"""
     mock_garmin_client.connectapi.side_effect = [
         MOCK_CUSTOM_FOODS,  # search
-        MOCK_MEALS,         # meal resolution
+        MOCK_MEALS,  # meal resolution
     ]
     mock_garmin_client.client.put.return_value = {}
     result = await app_with_nutrition.call_tool(
@@ -1472,7 +1599,7 @@ async def test_upsert_and_log_existing_food(app_with_nutrition, mock_garmin_clie
             "meal_time": "08:30:00",  # within BREAKFAST window
             "food_name": "Greek Yogurt",
             "calories": 100,
-        }
+        },
     )
     assert "Food logged successfully" in result[0][0].text
     # create_custom_food should NOT have been called
@@ -1502,7 +1629,7 @@ async def test_upsert_and_log_creates_new_food(app_with_nutrition, mock_garmin_c
     }
     mock_garmin_client.connectapi.side_effect = [
         {"customFoods": []},  # search returns empty
-        MOCK_MEALS,           # meal resolution
+        MOCK_MEALS,  # meal resolution
     ]
     mock_garmin_client.client.put.side_effect = [created_food, {}]
     result = await app_with_nutrition.call_tool(
@@ -1513,7 +1640,7 @@ async def test_upsert_and_log_creates_new_food(app_with_nutrition, mock_garmin_c
             "food_name": "New Food",
             "calories": 200,
             "protein": 20,
-        }
+        },
     )
     assert "Food logged successfully" in result[0][0].text
     assert mock_garmin_client.client.put.call_count == 2
@@ -1532,12 +1659,14 @@ async def test_upsert_and_log_creates_new_food(app_with_nutrition, mock_garmin_c
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_recovers_ids_after_bodyless_create(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_recovers_ids_after_bodyless_create(
+    app_with_nutrition, mock_garmin_client
+):
     """Test upsert_and_log looks up IDs after a bodyless create response."""
     mock_garmin_client.connectapi.side_effect = [
         {"customFoods": []},  # search returns empty
-        MOCK_CUSTOM_FOODS,      # post-create lookup
-        MOCK_MEALS,              # meal resolution
+        MOCK_CUSTOM_FOODS,  # post-create lookup
+        MOCK_MEALS,  # meal resolution
     ]
     mock_garmin_client.client.put.side_effect = [{}, {}]
     result = await app_with_nutrition.call_tool(
@@ -1547,7 +1676,7 @@ async def test_upsert_and_log_recovers_ids_after_bodyless_create(app_with_nutrit
             "meal_time": "12:00:00",
             "food_name": "Greek Yogurt",
             "calories": 200,
-        }
+        },
     )
     assert "Food logged successfully" in result[0][0].text
     log_payload = mock_garmin_client.client.put.call_args_list[1][1]["json"]
@@ -1562,11 +1691,16 @@ async def test_upsert_and_log_recovers_ids_after_bodyless_create(app_with_nutrit
             "includeContent": "true",
         },
     )
-    assert mock_garmin_client.connectapi.call_args_list[:2] == [expected_lookup, expected_lookup]
+    assert mock_garmin_client.connectapi.call_args_list[:2] == [
+        expected_lookup,
+        expected_lookup,
+    ]
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_with_brand_name_on_create(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_with_brand_name_on_create(
+    app_with_nutrition, mock_garmin_client
+):
     """brand_name is passed through to the create payload when the food is new."""
     created_food = {
         "foodMetaData": {"foodId": "food999", "foodName": "Branded Beer"},
@@ -1574,7 +1708,7 @@ async def test_upsert_and_log_with_brand_name_on_create(app_with_nutrition, mock
     }
     mock_garmin_client.connectapi.side_effect = [
         {"customFoods": []},  # search returns empty
-        MOCK_MEALS,           # meal resolution
+        MOCK_MEALS,  # meal resolution
     ]
     mock_garmin_client.client.put.side_effect = [created_food, {}]
     result = await app_with_nutrition.call_tool(
@@ -1593,7 +1727,9 @@ async def test_upsert_and_log_with_brand_name_on_create(app_with_nutrition, mock
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_no_brand_name_omits_key_on_create(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_no_brand_name_omits_key_on_create(
+    app_with_nutrition, mock_garmin_client
+):
     """Omitting brand_name is byte-identical to current behavior: no brandName key."""
     created_food = {
         "foodMetaData": {"foodId": "food999", "foodName": "Plain Food"},
@@ -1618,7 +1754,9 @@ async def test_upsert_and_log_no_brand_name_omits_key_on_create(app_with_nutriti
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_brand_name_ignored_on_existing_match(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_brand_name_ignored_on_existing_match(
+    app_with_nutrition, mock_garmin_client
+):
     """brand_name never affects find-or-create matching and is ignored (log-only) on a hit.
 
     food_name alone remains the match key: a supplied brand must not cause a
@@ -1626,7 +1764,7 @@ async def test_upsert_and_log_brand_name_ignored_on_existing_match(app_with_nutr
     """
     mock_garmin_client.connectapi.side_effect = [
         MOCK_CUSTOM_FOODS,  # search finds existing unbranded "Greek Yogurt"
-        MOCK_MEALS,         # meal resolution
+        MOCK_MEALS,  # meal resolution
     ]
     mock_garmin_client.client.put.return_value = {}
     result = await app_with_nutrition.call_tool(
@@ -1657,15 +1795,18 @@ async def test_upsert_and_log_error(app_with_nutrition, mock_garmin_client):
             "meal_time": "12:00:00",
             "food_name": "Test Food",
             "calories": 100,
-        }
+        },
     )
     assert "Error in upsert_and_log" in result[0][0].text
 
 
 # Regression tests for Bug 1 and Bug 2
 
+
 @pytest.mark.asyncio
-async def test_log_food_no_attribute_error_on_success(app_with_nutrition, mock_garmin_client):
+async def test_log_food_no_attribute_error_on_success(
+    app_with_nutrition, mock_garmin_client
+):
     """Regression for Bug 1: client.put(api=True) returns a plain dict, not a Response.
     Must not raise AttributeError: 'dict' object has no attribute 'status_code'."""
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
@@ -1681,7 +1822,7 @@ async def test_log_food_no_attribute_error_on_success(app_with_nutrition, mock_g
             "carbs": 10,
             "protein": 5,
             "fat": 3,
-        }
+        },
     )
     assert "Error" not in result[0][0].text
     assert "logId" in result[0][0].text
@@ -1695,14 +1836,17 @@ async def test_delete_food_log_accepts_hex_uuid(app_with_nutrition, mock_garmin_
     mock_garmin_client.client.delete.return_value = {}
     result = await app_with_nutrition.call_tool(
         "delete_food_log",
-        {"confirm": True, "log_id": hex_log_id, "meal_date": "2024-01-15"}
+        {"confirm": True, "log_id": hex_log_id, "meal_date": "2024-01-15"},
     )
     assert "success" in result[0][0].text
     assert hex_log_id in result[0][0].text
     mock_garmin_client.client.delete.assert_called_once_with(
-        "connectapi", "/nutrition-service/food/logs/2024-01-15",
-        json={"logIds": [hex_log_id]}, api=True
+        "connectapi",
+        "/nutrition-service/food/logs/2024-01-15",
+        json={"logIds": [hex_log_id]},
+        api=True,
     )
+
 
 # set_nutrition_daily_settings tests
 
@@ -1724,7 +1868,9 @@ _CURRENT_SETTINGS = {
 
 
 @pytest.mark.asyncio
-async def test_set_nutrition_daily_settings_updates_all_fields(app_with_nutrition, mock_garmin_client):
+async def test_set_nutrition_daily_settings_updates_all_fields(
+    app_with_nutrition, mock_garmin_client
+):
     original = deepcopy(_CURRENT_SETTINGS)
     mock_garmin_client.connectapi.return_value = original
     # Server values can differ from the requested values.
@@ -1734,15 +1880,27 @@ async def test_set_nutrition_daily_settings_updates_all_fields(app_with_nutritio
     }
     result = await app_with_nutrition.call_tool(
         "set_nutrition_daily_settings",
-        {"date": "2024-01-15", "calorie_goal": 1800, "carbs_grams": 200, "fat_grams": 60, "protein_grams": 140},
+        {
+            "date": "2024-01-15",
+            "calorie_goal": 1800,
+            "carbs_grams": 200,
+            "fat_grams": 60,
+            "protein_grams": 140,
+        },
     )
     assert json.loads(result[0][0].text) == {
-        "status": "updated", "date": "2024-01-15", "calorie_goal": 1850,
-        "carbs_grams": 205, "fat_grams": 60, "protein_grams": 140,
+        "status": "updated",
+        "date": "2024-01-15",
+        "calorie_goal": 1850,
+        "carbs_grams": 205,
+        "fat_grams": 60,
+        "protein_grams": 140,
         "weight_goal_target_date": None,
     }
     expected = deepcopy(_CURRENT_SETTINGS)
-    expected.update(calorieGoal=1800, macroGoals={"carbs": 200, "fat": 60, "protein": 140})
+    expected.update(
+        calorieGoal=1800, macroGoals={"carbs": 200, "fat": 60, "protein": 140}
+    )
     mock_garmin_client.client.put.assert_called_once_with(
         "connectapi", "/nutrition-service/settings/2024-01-15", json=expected, api=True
     )
@@ -1808,12 +1966,15 @@ async def test_set_nutrition_daily_settings_rejects_target_date_not_after_date(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("overrides, key, value", [
-    ({"calorie_goal": 1900}, "calorieGoal", 1900),
-    ({"carbs_grams": 0}, "carbs", 0),
-    ({"fat_grams": 55}, "fat", 55),
-    ({"protein_grams": 130}, "protein", 130),
-])
+@pytest.mark.parametrize(
+    "overrides, key, value",
+    [
+        ({"calorie_goal": 1900}, "calorieGoal", 1900),
+        ({"carbs_grams": 0}, "carbs", 0),
+        ({"fat_grams": 55}, "fat", 55),
+        ({"protein_grams": 130}, "protein", 130),
+    ],
+)
 async def test_set_nutrition_daily_settings_partial_update(
     app_with_nutrition, mock_garmin_client, overrides, key, value
 ):
@@ -1838,7 +1999,9 @@ async def test_set_nutrition_daily_settings_partial_update(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("readback", [None, Exception("read-back unavailable")])
-async def test_set_nutrition_daily_settings_unverified_write(app_with_nutrition, mock_garmin_client, readback):
+async def test_set_nutrition_daily_settings_unverified_write(
+    app_with_nutrition, mock_garmin_client, readback
+):
     mock_garmin_client.connectapi.side_effect = [deepcopy(_CURRENT_SETTINGS), readback]
     mock_garmin_client.client.put.return_value = None
     result = await app_with_nutrition.call_tool(
@@ -1849,7 +2012,9 @@ async def test_set_nutrition_daily_settings_unverified_write(app_with_nutrition,
 
 
 @pytest.mark.asyncio
-async def test_set_nutrition_daily_settings_no_fields_provided(app_with_nutrition, mock_garmin_client):
+async def test_set_nutrition_daily_settings_no_fields_provided(
+    app_with_nutrition, mock_garmin_client
+):
     """Returns a clear message when no fields are supplied."""
     result = await app_with_nutrition.call_tool(
         "set_nutrition_daily_settings",
@@ -1860,7 +2025,9 @@ async def test_set_nutrition_daily_settings_no_fields_provided(app_with_nutritio
 
 
 @pytest.mark.asyncio
-async def test_set_nutrition_daily_settings_no_current_data(app_with_nutrition, mock_garmin_client):
+async def test_set_nutrition_daily_settings_no_current_data(
+    app_with_nutrition, mock_garmin_client
+):
     """Returns a clear message when GET returns nothing (no baseline to merge into)."""
     mock_garmin_client.connectapi.return_value = None
 
@@ -1873,7 +2040,9 @@ async def test_set_nutrition_daily_settings_no_current_data(app_with_nutrition, 
 
 
 @pytest.mark.asyncio
-async def test_set_nutrition_daily_settings_api_error(app_with_nutrition, mock_garmin_client):
+async def test_set_nutrition_daily_settings_api_error(
+    app_with_nutrition, mock_garmin_client
+):
     """API errors are surfaced as a clean message."""
     mock_garmin_client.connectapi.return_value = dict(_CURRENT_SETTINGS)
     mock_garmin_client.client.put.side_effect = Exception("403 Forbidden")
@@ -1968,7 +2137,9 @@ async def test_search_foods_error(app_with_nutrition, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_log_custom_food_uses_fatsecret_source(app_with_nutrition, mock_garmin_client):
+async def test_log_custom_food_uses_fatsecret_source(
+    app_with_nutrition, mock_garmin_client
+):
     """log_custom_food passes through the source parameter for FATSECRET foods."""
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
     mock_garmin_client.client.put.return_value = {"success": True}
@@ -1990,7 +2161,9 @@ async def test_log_custom_food_uses_fatsecret_source(app_with_nutrition, mock_ga
 
 
 @pytest.mark.asyncio
-async def test_log_custom_food_defaults_to_garmin_source(app_with_nutrition, mock_garmin_client):
+async def test_log_custom_food_defaults_to_garmin_source(
+    app_with_nutrition, mock_garmin_client
+):
     """log_custom_food uses GARMIN source by default (backwards compatible)."""
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
     mock_garmin_client.client.put.return_value = {"success": True}
@@ -2029,7 +2202,9 @@ async def test_set_nutrition_settings_handles_sparse_macros(
 
 
 @pytest.mark.asyncio
-async def test_set_nutrition_settings_rejects_invalid_macros(app_with_nutrition, mock_garmin_client):
+async def test_set_nutrition_settings_rejects_invalid_macros(
+    app_with_nutrition, mock_garmin_client
+):
     current = deepcopy(_CURRENT_SETTINGS)
     current["macroGoals"] = [250, 65, 120]
     mock_garmin_client.connectapi.return_value = current
@@ -2054,7 +2229,9 @@ _LOG_FOOD_ARGS = {
 
 
 @pytest.mark.asyncio
-async def test_log_food_garmin_rejection_is_structured(app_with_nutrition, mock_garmin_client):
+async def test_log_food_garmin_rejection_is_structured(
+    app_with_nutrition, mock_garmin_client
+):
     """A Garmin 4xx on the write returns a structured, not-committed error"""
     from garminconnect import GarminConnectConnectionError
 
@@ -2073,7 +2250,9 @@ async def test_log_food_garmin_rejection_is_structured(app_with_nutrition, mock_
 
 
 @pytest.mark.asyncio
-async def test_log_food_5xx_after_send_is_unknown(app_with_nutrition, mock_garmin_client):
+async def test_log_food_5xx_after_send_is_unknown(
+    app_with_nutrition, mock_garmin_client
+):
     """A gateway 5xx on the write may come after Garmin already logged the food"""
     from garminconnect import GarminConnectConnectionError
 
@@ -2090,12 +2269,16 @@ async def test_log_food_5xx_after_send_is_unknown(app_with_nutrition, mock_garmi
 
 
 @pytest.mark.asyncio
-async def test_log_food_timeout_after_send_is_unknown(app_with_nutrition, mock_garmin_client):
+async def test_log_food_timeout_after_send_is_unknown(
+    app_with_nutrition, mock_garmin_client
+):
     """A read timeout on the write may have committed; say so rather than guess"""
     import requests
 
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
-    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout("timed out")
+    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout(
+        "timed out"
+    )
     result = await app_with_nutrition.call_tool("log_food", _LOG_FOOD_ARGS)
     data = json.loads(result[0][0].text)
     assert data["write_committed"] == "unknown"
@@ -2103,11 +2286,15 @@ async def test_log_food_timeout_after_send_is_unknown(app_with_nutrition, mock_g
 
 
 @pytest.mark.asyncio
-async def test_log_food_meal_lookup_failure_is_not_committed(app_with_nutrition, mock_garmin_client):
+async def test_log_food_meal_lookup_failure_is_not_committed(
+    app_with_nutrition, mock_garmin_client
+):
     """A failure in the pre-write meal lookup never reaches the write"""
     import requests
 
-    mock_garmin_client.connectapi.side_effect = requests.exceptions.ReadTimeout("timed out")
+    mock_garmin_client.connectapi.side_effect = requests.exceptions.ReadTimeout(
+        "timed out"
+    )
     result = await app_with_nutrition.call_tool("log_food", _LOG_FOOD_ARGS)
     data = json.loads(result[0][0].text)
     assert data["write_committed"] is False
@@ -2115,7 +2302,9 @@ async def test_log_food_meal_lookup_failure_is_not_committed(app_with_nutrition,
 
 
 @pytest.mark.asyncio
-async def test_log_custom_food_error_is_structured(app_with_nutrition, mock_garmin_client):
+async def test_log_custom_food_error_is_structured(
+    app_with_nutrition, mock_garmin_client
+):
     """log_custom_food returns the same structured error shape"""
     from garminconnect import GarminConnectConnectionError
 
@@ -2125,7 +2314,12 @@ async def test_log_custom_food_error_is_structured(app_with_nutrition, mock_garm
     )
     result = await app_with_nutrition.call_tool(
         "log_custom_food",
-        {"meal_date": "2024-01-15", "meal_time": "12:00:00", "food_id": "abc", "serving_id": "s"},
+        {
+            "meal_date": "2024-01-15",
+            "meal_time": "12:00:00",
+            "food_id": "abc",
+            "serving_id": "s",
+        },
     )
     data = json.loads(result[0][0].text)
     assert data["tool"] == "log_custom_food"
@@ -2134,13 +2328,22 @@ async def test_log_custom_food_error_is_structured(app_with_nutrition, mock_garm
 
 
 @pytest.mark.asyncio
-async def test_delete_food_log_error_is_structured(app_with_nutrition, mock_garmin_client):
+async def test_delete_food_log_error_is_structured(
+    app_with_nutrition, mock_garmin_client
+):
     """delete_food_log returns the same structured error shape"""
     import requests
 
-    mock_garmin_client.client.delete.side_effect = requests.exceptions.ConnectTimeout("no route")
+    mock_garmin_client.client.delete.side_effect = requests.exceptions.ConnectTimeout(
+        "no route"
+    )
     result = await app_with_nutrition.call_tool(
-        "delete_food_log", {"confirm": True, "log_id": "581f7dc8797f421f8d7eea83e5d2c939", "meal_date": "2024-01-15"}
+        "delete_food_log",
+        {
+            "confirm": True,
+            "log_id": "581f7dc8797f421f8d7eea83e5d2c939",
+            "meal_date": "2024-01-15",
+        },
     )
     data = json.loads(result[0][0].text)
     assert data["tool"] == "delete_food_log"
@@ -2175,7 +2378,9 @@ async def test_upsert_and_log_forbidden_is_an_error(
         },
     )
     data = json.loads(result[0][0].text)
-    assert data["message"] == "Error in upsert_and_log: API Error 403 - HTTP 403 Forbidden"
+    assert (
+        data["message"] == "Error in upsert_and_log: API Error 403 - HTTP 403 Forbidden"
+    )
     assert data["upstream_status"] == 403
     assert data["write_committed"] is False
     mock_garmin_client.client.put.assert_not_called()
@@ -2190,12 +2395,16 @@ _UPSERT_ARGS = {
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_log_timeout_is_unknown(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_log_timeout_is_unknown(
+    app_with_nutrition, mock_garmin_client
+):
     """A read timeout on the log PUT may have committed; a blind retry double-logs"""
     import requests
 
     mock_garmin_client.connectapi.side_effect = [MOCK_CUSTOM_FOODS, MOCK_MEALS]
-    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout("timed out")
+    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout(
+        "timed out"
+    )
     result = await app_with_nutrition.call_tool("upsert_and_log", _UPSERT_ARGS)
     data = json.loads(result[0][0].text)
     assert data["tool"] == "upsert_and_log"
@@ -2206,12 +2415,16 @@ async def test_upsert_and_log_log_timeout_is_unknown(app_with_nutrition, mock_ga
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_create_timeout_is_unknown(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_create_timeout_is_unknown(
+    app_with_nutrition, mock_garmin_client
+):
     """A read timeout on the create PUT may have created the food"""
     import requests
 
     mock_garmin_client.connectapi.side_effect = [{"customFoods": []}]
-    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout("timed out")
+    mock_garmin_client.client.put.side_effect = requests.exceptions.ReadTimeout(
+        "timed out"
+    )
     result = await app_with_nutrition.call_tool("upsert_and_log", _UPSERT_ARGS)
     data = json.loads(result[0][0].text)
     assert data["write_committed"] == "unknown"
@@ -2219,7 +2432,9 @@ async def test_upsert_and_log_create_timeout_is_unknown(app_with_nutrition, mock
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_log_rejected_after_create(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_log_rejected_after_create(
+    app_with_nutrition, mock_garmin_client
+):
     """A rejected log after a successful create says the food now exists"""
     created_food = {
         "foodMetaData": {"foodId": "food999", "foodName": "Greek Yogurt"},
@@ -2241,12 +2456,17 @@ async def test_upsert_and_log_log_rejected_after_create(app_with_nutrition, mock
 
 
 @pytest.mark.asyncio
-async def test_upsert_and_log_skips_null_search_metadata(app_with_nutrition, mock_garmin_client):
+async def test_upsert_and_log_skips_null_search_metadata(
+    app_with_nutrition, mock_garmin_client
+):
     """A search hit with foodMetaData/foodName null must not abort the tool"""
     search = {
         "customFoods": [
             {"foodMetaData": None, "nutritionContents": None},
-            {"foodMetaData": {"foodId": "x", "foodName": None}, "nutritionContents": []},
+            {
+                "foodMetaData": {"foodId": "x", "foodName": None},
+                "nutritionContents": [],
+            },
             *MOCK_CUSTOM_FOODS["customFoods"],
         ]
     }
@@ -2261,9 +2481,13 @@ async def test_upsert_and_log_skips_null_search_metadata(app_with_nutrition, moc
 
 
 @pytest.mark.asyncio
-async def test_delete_custom_food_previews_without_deleting(app_with_nutrition, mock_garmin_client):
+async def test_delete_custom_food_previews_without_deleting(
+    app_with_nutrition, mock_garmin_client
+):
     mock_garmin_client.connectapi.return_value = MOCK_CUSTOM_FOODS
-    result = await app_with_nutrition.call_tool("delete_custom_food", {"food_id": "food001"})
+    result = await app_with_nutrition.call_tool(
+        "delete_custom_food", {"food_id": "food001"}
+    )
     data = json.loads(result[0][0].text)
     assert data["status"] == "needs_confirmation"
     assert data["food"]["foodMetaData"]["foodName"] == "Greek Yogurt"
@@ -2271,12 +2495,18 @@ async def test_delete_custom_food_previews_without_deleting(app_with_nutrition, 
 
 
 @pytest.mark.asyncio
-async def test_delete_food_log_previews_matching_nested_entry(app_with_nutrition, mock_garmin_client):
+async def test_delete_food_log_previews_matching_nested_entry(
+    app_with_nutrition, mock_garmin_client
+):
     item = {"logId": "target", "foodName": "Oats", "calories": 100}
     mock_garmin_client.connectapi.return_value = {
-        "mealDetails": [{"loggedFoods": [{"logId": "other", "foodName": "Rice"}, item]}],
+        "mealDetails": [
+            {"loggedFoods": [{"logId": "other", "foodName": "Rice"}, item]}
+        ],
     }
-    result = await app_with_nutrition.call_tool("delete_food_log", {"log_id": "target", "meal_date": "2024-01-15"})
+    result = await app_with_nutrition.call_tool(
+        "delete_food_log", {"log_id": "target", "meal_date": "2024-01-15"}
+    )
     data = json.loads(result[0][0].text)
     assert data["status"] == "needs_confirmation"
     assert data["entry"] == item
@@ -2284,11 +2514,16 @@ async def test_delete_food_log_previews_matching_nested_entry(app_with_nutrition
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool, args", [
-    ("delete_custom_food", {"food_id": "missing"}),
-    ("delete_food_log", {"log_id": "missing", "meal_date": "2024-01-15"}),
-])
-async def test_food_delete_preview_not_found_never_deletes(app_with_nutrition, mock_garmin_client, tool, args):
+@pytest.mark.parametrize(
+    "tool, args",
+    [
+        ("delete_custom_food", {"food_id": "missing"}),
+        ("delete_food_log", {"log_id": "missing", "meal_date": "2024-01-15"}),
+    ],
+)
+async def test_food_delete_preview_not_found_never_deletes(
+    app_with_nutrition, mock_garmin_client, tool, args
+):
     mock_garmin_client.connectapi.return_value = {}
     result = await app_with_nutrition.call_tool(tool, args)
     assert json.loads(result[0][0].text)["status"] == "not_found"
@@ -2296,25 +2531,45 @@ async def test_food_delete_preview_not_found_never_deletes(app_with_nutrition, m
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool, args", [
-    ("delete_custom_food", {"food_id": "food001"}),
-    ("delete_food_log", {"log_id": "target", "meal_date": "2024-01-15"}),
-])
-async def test_food_delete_preview_error_never_deletes(app_with_nutrition, mock_garmin_client, tool, args):
-    mock_garmin_client.connectapi.side_effect = GarminConnectConnectionError("API Error 401 - expired")
+@pytest.mark.parametrize(
+    "tool, args",
+    [
+        ("delete_custom_food", {"food_id": "food001"}),
+        ("delete_food_log", {"log_id": "target", "meal_date": "2024-01-15"}),
+    ],
+)
+async def test_food_delete_preview_error_never_deletes(
+    app_with_nutrition, mock_garmin_client, tool, args
+):
+    mock_garmin_client.connectapi.side_effect = GarminConnectConnectionError(
+        "API Error 401 - expired"
+    )
     result = await app_with_nutrition.call_tool(tool, args)
     assert "Error deleting" in result[0][0].text
     mock_garmin_client.client.delete.assert_not_called()
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool, arguments", [
-    ("set_nutrition_daily_settings", {"date": "2024-01-15", "calorie_goal": 1800}),
-    ("create_custom_food", {"food_name": "Oats", "calories": 100}),
-    ("update_custom_food", {"food_id": "food001", "serving_id": "srv001", "food_name": "Greek Yogurt", "calories": 100}),
-    ("delete_custom_food", {"food_id": "food001", "confirm": True}),
-])
-@pytest.mark.parametrize("error_kind", ["gateway", "read_timeout", "rejection", "parse"])
+@pytest.mark.parametrize(
+    "tool, arguments",
+    [
+        ("set_nutrition_daily_settings", {"date": "2024-01-15", "calorie_goal": 1800}),
+        ("create_custom_food", {"food_name": "Oats", "calories": 100}),
+        (
+            "update_custom_food",
+            {
+                "food_id": "food001",
+                "serving_id": "srv001",
+                "food_name": "Greek Yogurt",
+                "calories": 100,
+            },
+        ),
+        ("delete_custom_food", {"food_id": "food001", "confirm": True}),
+    ],
+)
+@pytest.mark.parametrize(
+    "error_kind", ["gateway", "read_timeout", "rejection", "parse"]
+)
 async def test_nutrition_library_writes_report_commit_status(
     app_with_nutrition, mock_garmin_client, tool, arguments, error_kind
 ):
@@ -2327,28 +2582,50 @@ async def test_nutrition_library_writes_report_commit_status(
         "parse": requests.exceptions.JSONDecodeError("invalid JSON", "bad", 0),
     }
     mock_garmin_client.connectapi.return_value = (
-        deepcopy(_CURRENT_SETTINGS) if tool == "set_nutrition_daily_settings" else MOCK_CUSTOM_FOODS
+        deepcopy(_CURRENT_SETTINGS)
+        if tool == "set_nutrition_daily_settings"
+        else MOCK_CUSTOM_FOODS
     )
-    write = mock_garmin_client.client.delete if tool == "delete_custom_food" else mock_garmin_client.client.put
+    write = (
+        mock_garmin_client.client.delete
+        if tool == "delete_custom_food"
+        else mock_garmin_client.client.put
+    )
     write.side_effect = errors[error_kind]
     result = await app_with_nutrition.call_tool(tool, arguments)
     data = json.loads(result[0][0].text)
     assert data["tool"] == tool
-    expected = True if error_kind == "parse" else False if error_kind == "rejection" else "unknown"
+    expected = (
+        True
+        if error_kind == "parse"
+        else False
+        if error_kind == "rejection"
+        else "unknown"
+    )
     assert data["write_committed"] == expected
-    assert data["stage"] == ("response_parse" if error_kind == "parse" else "garmin_request")
+    assert data["stage"] == (
+        "response_parse" if error_kind == "parse" else "garmin_request"
+    )
     write.assert_called_once()
     if expected == "unknown":
         assert "before retrying" in data["hint"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bad_row", [None, {"foodMetaData": None}, {"foodMetaData": {"foodId": "incomplete"}, "nutritionContents": None}])
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        None,
+        {"foodMetaData": None},
+        {"foodMetaData": {"foodId": "incomplete"}, "nutritionContents": None},
+    ],
+)
 async def test_search_foods_retains_good_rows_with_null_optional_data(
     app_with_nutrition, mock_garmin_client, bad_row
 ):
     mock_garmin_client.connectapi.return_value = {
-        "results": [bad_row, *_SEARCH_RESPONSE["results"]], "moreDataAvailable": False,
+        "results": [bad_row, *_SEARCH_RESPONSE["results"]],
+        "moreDataAvailable": False,
     }
     result = await app_with_nutrition.call_tool("search_foods", {"query": "Cheerios"})
     data = json.loads(result[0][0].text)
@@ -2357,29 +2634,45 @@ async def test_search_foods_retains_good_rows_with_null_optional_data(
 
 
 @pytest.mark.asyncio
-async def test_search_foods_handles_null_results(app_with_nutrition, mock_garmin_client):
+async def test_search_foods_handles_null_results(
+    app_with_nutrition, mock_garmin_client
+):
     mock_garmin_client.connectapi.return_value = {"results": None}
     result = await app_with_nutrition.call_tool("search_foods", {"query": "Cheerios"})
     assert json.loads(result[0][0].text)["results"] == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool, extra", [
-    ("log_food", {"name": "Oats", "calories": 100, "carbs": 10, "protein": 5, "fat": 2}),
-    ("log_custom_food", {"food_id": "food001", "serving_id": "srv001"}),
-    ("upsert_and_log", {"food_name": "Oats", "calories": 100}),
-])
-@pytest.mark.parametrize("meal_date, meal_time", [
-    ("2024-01-15", "8:30:00"), ("2024-01-15", "noon"),
-    ("2024-01-15", "25:00:00"), ("2024-01-15", "12:30 PM"),
-    ("2024-01-15", "2024-01-15T08:30:00"), ("2024-02-30", "08:30:00"),
-])
+@pytest.mark.parametrize(
+    "tool, extra",
+    [
+        (
+            "log_food",
+            {"name": "Oats", "calories": 100, "carbs": 10, "protein": 5, "fat": 2},
+        ),
+        ("log_custom_food", {"food_id": "food001", "serving_id": "srv001"}),
+        ("upsert_and_log", {"food_name": "Oats", "calories": 100}),
+    ],
+)
+@pytest.mark.parametrize(
+    "meal_date, meal_time",
+    [
+        ("2024-01-15", "8:30:00"),
+        ("2024-01-15", "noon"),
+        ("2024-01-15", "25:00:00"),
+        ("2024-01-15", "12:30 PM"),
+        ("2024-01-15", "2024-01-15T08:30:00"),
+        ("2024-02-30", "08:30:00"),
+    ],
+)
 async def test_food_logging_rejects_invalid_meal_datetime_before_requests(
     app_with_nutrition, mock_garmin_client, tool, extra, meal_date, meal_time
 ):
     mock_garmin_client.connectapi.return_value = MOCK_MEALS
     mock_garmin_client.client.put.return_value = {}
-    result = await app_with_nutrition.call_tool(tool, {"meal_date": meal_date, "meal_time": meal_time, **extra})
+    result = await app_with_nutrition.call_tool(
+        tool, {"meal_date": meal_date, "meal_time": meal_time, **extra}
+    )
     data = json.loads(result[0][0].text)
     assert data["write_committed"] is False
     assert "meal_date" in data["message"] or "meal_time" in data["message"]
@@ -2388,11 +2681,14 @@ async def test_food_logging_rejects_invalid_meal_datetime_before_requests(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", [
-    GarminConnectConnectionError("HTTP error: API Error 500 - lookup failed"),
-    GarminConnectConnectionError("HTTP error: API Error 401 - expired"),
-    TimeoutError("lookup timed out"),
-])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        GarminConnectConnectionError("HTTP error: API Error 500 - lookup failed"),
+        GarminConnectConnectionError("HTTP error: API Error 401 - expired"),
+        TimeoutError("lookup timed out"),
+    ],
+)
 async def test_upsert_lookup_failure_after_create_does_not_commit_log(
     app_with_nutrition, mock_garmin_client, failure
 ):
@@ -2405,7 +2701,10 @@ async def test_upsert_lookup_failure_after_create_does_not_commit_log(
     assert "not logged" in data["hint"]
     assert "Nothing was written" not in data["hint"]
     mock_garmin_client.client.put.assert_called_once()
-    assert mock_garmin_client.client.put.call_args.args[1] == "/nutrition-service/customFood"
+    assert (
+        mock_garmin_client.client.put.call_args.args[1]
+        == "/nutrition-service/customFood"
+    )
 
 
 @pytest.mark.asyncio
@@ -2443,8 +2742,10 @@ async def test_upsert_pages_exact_name_match_before_creating(
     app_with_nutrition, mock_garmin_client
 ):
     variants = [
-        {"foodMetaData": {"foodId": f"variant{i}", "foodName": f"Greek Yogurt {i}"},
-         "nutritionContents": [{"servingId": f"s{i}"}]}
+        {
+            "foodMetaData": {"foodId": f"variant{i}", "foodName": f"Greek Yogurt {i}"},
+            "nutritionContents": [{"servingId": f"s{i}"}],
+        }
         for i in range(20)
     ]
     catalog = variants + MOCK_CUSTOM_FOODS["customFoods"]
@@ -2452,7 +2753,11 @@ async def test_upsert_pages_exact_name_match_before_creating(
     def get_data(url, **kwargs):
         if url.endswith("customFood"):
             params = kwargs["params"]
-            return {"customFoods": catalog[params["start"]:params["start"] + params["limit"]]}
+            return {
+                "customFoods": catalog[
+                    params["start"] : params["start"] + params["limit"]
+                ]
+            }
         return MOCK_MEALS
 
     mock_garmin_client.connectapi.side_effect = get_data
@@ -2460,8 +2765,17 @@ async def test_upsert_pages_exact_name_match_before_creating(
     result = await app_with_nutrition.call_tool("upsert_and_log", _UPSERT_ARGS)
     assert result[0][0].text == "Food logged successfully."
     mock_garmin_client.client.put.assert_called_once()
-    assert mock_garmin_client.client.put.call_args.kwargs["json"]["foodLogItems"][0]["foodId"] == "food001"
-    searches = [c.kwargs["params"]["start"] for c in mock_garmin_client.connectapi.call_args_list if "params" in c.kwargs]
+    assert (
+        mock_garmin_client.client.put.call_args.kwargs["json"]["foodLogItems"][0][
+            "foodId"
+        ]
+        == "food001"
+    )
+    searches = [
+        c.kwargs["params"]["start"]
+        for c in mock_garmin_client.connectapi.call_args_list
+        if "params" in c.kwargs
+    ]
     assert searches == [0, 20]
 
 
@@ -2469,9 +2783,11 @@ async def test_upsert_pages_exact_name_match_before_creating(
 async def test_upsert_refuses_creation_when_search_limit_is_exhausted(
     app_with_nutrition, mock_garmin_client
 ):
-    mock_garmin_client.connectapi.return_value = {"customFoods": [
-        {"foodMetaData": {"foodName": f"Greek Yogurt {i}"}} for i in range(20)
-    ]}
+    mock_garmin_client.connectapi.return_value = {
+        "customFoods": [
+            {"foodMetaData": {"foodName": f"Greek Yogurt {i}"}} for i in range(20)
+        ]
+    }
     result = await app_with_nutrition.call_tool("upsert_and_log", _UPSERT_ARGS)
     data = json.loads(result[0][0].text)
     assert data["write_committed"] is False
@@ -2483,10 +2799,14 @@ async def test_upsert_refuses_creation_when_search_limit_is_exhausted(
 async def test_upsert_existing_food_without_serving_does_not_create_duplicate(
     app_with_nutrition, mock_garmin_client
 ):
-    mock_garmin_client.connectapi.return_value = {"customFoods": [
-        {"foodMetaData": {"foodId": "food001", "foodName": "Greek Yogurt"},
-         "nutritionContents": None}
-    ]}
+    mock_garmin_client.connectapi.return_value = {
+        "customFoods": [
+            {
+                "foodMetaData": {"foodId": "food001", "foodName": "Greek Yogurt"},
+                "nutritionContents": None,
+            }
+        ]
+    }
     result = await app_with_nutrition.call_tool("upsert_and_log", _UPSERT_ARGS)
     data = json.loads(result[0][0].text)
     assert data["write_committed"] is False

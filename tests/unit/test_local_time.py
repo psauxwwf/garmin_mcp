@@ -6,7 +6,7 @@ import time
 import pytest
 from garminconnect import Garmin
 from garminconnect.fit import FitEncoder
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 from unittest.mock import Mock
 
 from garmin_mcp import data_management, devices
@@ -49,30 +49,47 @@ def _fit_instant(naive_iso):
 async def test_body_composition_date_lands_on_users_day(utc_host, client, monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "America/Los_Angeles")
 
-    await _call(data_management, "add_body_composition", {"date": "2026-10-12", "weight": 70.0})
+    await _call(
+        data_management, "add_body_composition", {"date": "2026-10-12", "weight": 70.0}
+    )
 
     sent = client.add_body_composition.call_args.args[0]
     # Noon in Los Angeles, not midnight UTC (17:00 the previous day in LA).
-    assert _fit_instant(sent) == datetime.datetime(2026, 10, 12, 19, 0, tzinfo=datetime.timezone.utc)
+    assert _fit_instant(sent) == datetime.datetime(
+        2026, 10, 12, 19, 0, tzinfo=datetime.timezone.utc
+    )
 
 
 @pytest.mark.asyncio
 async def test_body_composition_accepts_local_timestamp(utc_host, client, monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "Europe/Berlin")
 
-    await _call(data_management, "add_body_composition", {"date": "2026-10-12T07:30", "weight": 70.0})
+    await _call(
+        data_management,
+        "add_body_composition",
+        {"date": "2026-10-12T07:30", "weight": 70.0},
+    )
 
     sent = client.add_body_composition.call_args.args[0]
-    assert _fit_instant(sent) == datetime.datetime(2026, 10, 12, 5, 30, tzinfo=datetime.timezone.utc)
+    assert _fit_instant(sent) == datetime.datetime(
+        2026, 10, 12, 5, 30, tzinfo=datetime.timezone.utc
+    )
 
 
 @pytest.mark.asyncio
 async def test_blood_pressure_timestamp_in_users_zone(utc_host, client, monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "America/New_York")
 
-    await _call(data_management, "set_blood_pressure", {
-        "systolic": 120, "diastolic": 80, "pulse": 60, "timestamp": "2026-10-12T07:15:00",
-    })
+    await _call(
+        data_management,
+        "set_blood_pressure",
+        {
+            "systolic": 120,
+            "diastolic": 80,
+            "pulse": 60,
+            "timestamp": "2026-10-12T07:15:00",
+        },
+    )
 
     kwargs = client.set_blood_pressure.call_args.kwargs
     assert kwargs["timestamp"] == "2026-10-12T07:15:00-04:00"
@@ -87,9 +104,16 @@ async def test_blood_pressure_library_sends_local_and_gmt_times(utc_host, monkey
     client.client.post.return_value.json.return_value = {}
     data_management.configure(client)
 
-    await _call(data_management, "set_blood_pressure", {
-        "systolic": 120, "diastolic": 80, "pulse": 60, "timestamp": "2026-11-02T18:36:00",
-    })
+    await _call(
+        data_management,
+        "set_blood_pressure",
+        {
+            "systolic": 120,
+            "diastolic": 80,
+            "pulse": 60,
+            "timestamp": "2026-11-02T18:36:00",
+        },
+    )
 
     payload = client.client.post.call_args.kwargs["json"]
     assert payload["measurementTimestampLocal"].startswith("2026-11-02T18:36:00")
@@ -101,10 +125,16 @@ async def test_blood_pressure_without_timestamp_defaults_to_utc(client, monkeypa
     monkeypatch.delenv("GARMIN_TZ", raising=False)
 
     before = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    await _call(data_management, "set_blood_pressure", {"systolic": 120, "diastolic": 80, "pulse": 60})
+    await _call(
+        data_management,
+        "set_blood_pressure",
+        {"systolic": 120, "diastolic": 80, "pulse": 60},
+    )
     after = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
 
-    sent = datetime.datetime.fromisoformat(client.set_blood_pressure.call_args.kwargs["timestamp"])
+    sent = datetime.datetime.fromisoformat(
+        client.set_blood_pressure.call_args.kwargs["timestamp"]
+    )
     assert sent.utcoffset() == datetime.timedelta(0)
     assert before <= sent <= after
 
@@ -113,10 +143,19 @@ async def test_blood_pressure_without_timestamp_defaults_to_utc(client, monkeypa
 async def test_blood_pressure_now_uses_configured_zone(client, monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "America/New_York")
     before = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    await _call(data_management, "set_blood_pressure", {"systolic": 120, "diastolic": 80, "pulse": 60})
+    await _call(
+        data_management,
+        "set_blood_pressure",
+        {"systolic": 120, "diastolic": 80, "pulse": 60},
+    )
     after = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    sent = datetime.datetime.fromisoformat(client.set_blood_pressure.call_args.kwargs["timestamp"])
-    assert sent.utcoffset() in (datetime.timedelta(hours=-4), datetime.timedelta(hours=-5))
+    sent = datetime.datetime.fromisoformat(
+        client.set_blood_pressure.call_args.kwargs["timestamp"]
+    )
+    assert sent.utcoffset() in (
+        datetime.timedelta(hours=-4),
+        datetime.timedelta(hours=-5),
+    )
     assert before <= sent.astimezone(datetime.timezone.utc) <= after
 
 
@@ -124,7 +163,9 @@ async def test_blood_pressure_now_uses_configured_zone(client, monkeypatch):
 async def test_invalid_garmin_tz_is_reported(client, monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "Mars/Olympus")
 
-    text = await _call(data_management, "add_body_composition", {"date": "2026-10-12", "weight": 70.0})
+    text = await _call(
+        data_management, "add_body_composition", {"date": "2026-10-12", "weight": 70.0}
+    )
 
     assert "GARMIN_TZ" in text
     client.add_body_composition.assert_not_called()
@@ -152,7 +193,9 @@ def test_unzoned_input_and_fit_encoding_do_not_depend_on_host(host_zone, monkeyp
         host.setenv("TZ", host_zone)
         time.tzset()
         try:
-            expected = datetime.datetime(2026, 11, 2, 18, 36, tzinfo=datetime.timezone.utc)
+            expected = datetime.datetime(
+                2026, 11, 2, 18, 36, tzinfo=datetime.timezone.utc
+            )
             dt = resolve_local_time("2026-11-02T18:36:00")
             assert dt == expected
             assert _fit_instant(to_host_naive(dt).isoformat()) == expected
@@ -166,10 +209,18 @@ def test_unzoned_input_and_fit_encoding_do_not_depend_on_host(host_zone, monkeyp
 
 def test_zone_offsets_follow_seasons_and_explicit_offsets_override(monkeypatch):
     monkeypatch.setenv("GARMIN_TZ", "America/New_York")
-    assert resolve_local_time("2026-07-01T12:00").utcoffset() == datetime.timedelta(hours=-4)
-    assert resolve_local_time("2026-11-02T18:36").utcoffset() == datetime.timedelta(hours=-5)
-    assert resolve_local_time("2026-11-02T18:36:00Z").utcoffset() == datetime.timedelta(0)
-    assert resolve_local_time("2026-11-02T18:36:00+02:00").utcoffset() == datetime.timedelta(hours=2)
+    assert resolve_local_time("2026-07-01T12:00").utcoffset() == datetime.timedelta(
+        hours=-4
+    )
+    assert resolve_local_time("2026-11-02T18:36").utcoffset() == datetime.timedelta(
+        hours=-5
+    )
+    assert resolve_local_time("2026-11-02T18:36:00Z").utcoffset() == datetime.timedelta(
+        0
+    )
+    assert resolve_local_time(
+        "2026-11-02T18:36:00+02:00"
+    ).utcoffset() == datetime.timedelta(hours=2)
 
 
 def test_host_dst_rollback_never_silently_encodes_wrong_instant(monkeypatch):
@@ -178,7 +229,9 @@ def test_host_dst_rollback_never_silently_encodes_wrong_instant(monkeypatch):
         time.tzset()
         try:
             for hour in (8, 9):
-                instant = datetime.datetime(2026, 11, 1, hour, 30, tzinfo=datetime.timezone.utc)
+                instant = datetime.datetime(
+                    2026, 11, 1, hour, 30, tzinfo=datetime.timezone.utc
+                )
                 try:
                     encoded = to_host_naive(instant)
                 except ValueError as exc:
@@ -199,9 +252,14 @@ async def test_body_composition_never_writes_wrong_dst_occurrence(client, monkey
         try:
             for hour in (8, 9):
                 client.add_body_composition.reset_mock()
-                text = await _call(data_management, "add_body_composition", {
-                    "date": f"2026-11-01T{hour:02d}:30:00Z", "weight": 70.0,
-                })
+                text = await _call(
+                    data_management,
+                    "add_body_composition",
+                    {
+                        "date": f"2026-11-01T{hour:02d}:30:00Z",
+                        "weight": 70.0,
+                    },
+                )
                 if client.add_body_composition.called:
                     sent = client.add_body_composition.call_args.args[0]
                     assert _fit_instant(sent) == datetime.datetime(

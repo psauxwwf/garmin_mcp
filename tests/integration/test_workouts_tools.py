@@ -3,10 +3,11 @@ Integration tests for workouts module MCP tools
 
 Tests workout tools using FastMCP integration with mocked Garmin API responses.
 """
+
 import pytest
 import json
 from unittest.mock import Mock, call
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import workouts
 from garmin_mcp.workouts import (
@@ -39,11 +40,13 @@ def _running_workout_with_steps(steps, name="Validation Workout"):
     return {
         "workoutName": name,
         "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": steps,
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                "workoutSteps": steps,
+            }
+        ],
     }
 
 
@@ -77,15 +80,19 @@ def _distance_pace_step_with_nested_bounds():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"])
-@pytest.mark.parametrize("zone_value,include_null_zone", [(3, True), ("3", True), ("3", False)])
+@pytest.mark.parametrize(
+    "tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"]
+)
+@pytest.mark.parametrize(
+    "zone_value,include_null_zone", [(3, True), ("3", True), ("3", False)]
+)
 async def test_upload_repairs_null_hr_zone_and_numeric_strings(
     app_with_workouts, mock_garmin_client, tool_name, zone_value, include_null_zone
 ):
     """All upload paths treat an explicit null zone as missing."""
-    step = _timed_interval_step({
-        "workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"
-    })
+    step = _timed_interval_step(
+        {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"}
+    )
     step.update(targetValueOne=zone_value, targetValueTwo=None)
     if include_null_zone:
         step["zoneNumber"] = None
@@ -95,9 +102,9 @@ async def test_upload_repairs_null_hr_zone_and_numeric_strings(
     arguments = {
         "upload_workout": {"workout_data": payload},
         "upload_workouts": {"workouts": [payload]},
-        "schedule_workouts": {"schedules": [{
-            "calendar_date": "2026-10-20", "workout_data": payload
-        }]},
+        "schedule_workouts": {
+            "schedules": [{"calendar_date": "2026-10-20", "workout_data": payload}]
+        },
     }[tool_name]
 
     result = await app_with_workouts.call_tool(tool_name, arguments)
@@ -112,11 +119,15 @@ async def test_upload_repairs_null_hr_zone_and_numeric_strings(
 
 
 @pytest.mark.asyncio
-async def test_upload_backfills_explicit_null_repeat_count(app_with_workouts, mock_garmin_client):
+async def test_upload_backfills_explicit_null_repeat_count(
+    app_with_workouts, mock_garmin_client
+):
     group = {
-        "type": "RepeatGroupDTO", "numberOfIterations": None,
+        "type": "RepeatGroupDTO",
+        "numberOfIterations": None,
         "endCondition": {"conditionTypeId": 7, "conditionTypeKey": "iterations"},
-        "endConditionValue": 4, "workoutSteps": [],
+        "endConditionValue": 4,
+        "workoutSteps": [],
     }
     mock_garmin_client.upload_workout.return_value = {"workoutId": 123}
 
@@ -130,17 +141,23 @@ async def test_upload_backfills_explicit_null_repeat_count(app_with_workouts, mo
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"])
+@pytest.mark.parametrize(
+    "tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"]
+)
 @pytest.mark.parametrize("end_condition", ["omit", None, {}])
 async def test_upload_adds_iterations_end_condition_to_repeat_group(
     app_with_workouts, mock_garmin_client, tool_name, end_condition
 ):
     """A repeat group with only numberOfIterations gets the iterations endCondition."""
     group = {
-        "type": "RepeatGroupDTO", "stepOrder": 1, "numberOfIterations": 5,
-        "workoutSteps": [_timed_interval_step({
-            "workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"
-        })],
+        "type": "RepeatGroupDTO",
+        "stepOrder": 1,
+        "numberOfIterations": 5,
+        "workoutSteps": [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"}
+            )
+        ],
     }
     if end_condition != "omit":
         group["endCondition"] = end_condition
@@ -150,9 +167,9 @@ async def test_upload_adds_iterations_end_condition_to_repeat_group(
     arguments = {
         "upload_workout": {"workout_data": payload},
         "upload_workouts": {"workouts": [payload]},
-        "schedule_workouts": {"schedules": [{
-            "calendar_date": "2026-10-20", "workout_data": payload
-        }]},
+        "schedule_workouts": {
+            "schedules": [{"calendar_date": "2026-10-20", "workout_data": payload}]
+        },
     }[tool_name]
 
     result = await app_with_workouts.call_tool(tool_name, arguments)
@@ -162,7 +179,8 @@ async def test_upload_adds_iterations_end_condition_to_repeat_group(
     sent = mock_garmin_client.upload_workout.call_args.args[0]
     sent_group = sent["workoutSegments"][0]["workoutSteps"][0]
     assert sent_group["endCondition"] == {
-        "conditionTypeId": 7, "conditionTypeKey": "iterations"
+        "conditionTypeId": 7,
+        "conditionTypeKey": "iterations",
     }
     assert sent_group["endConditionValue"] == 5
     assert sent_group["numberOfIterations"] == 5
@@ -174,9 +192,11 @@ async def test_upload_keeps_explicit_repeat_group_end_condition_value(
 ):
     """An existing endConditionValue on an iterations group is not overwritten."""
     group = {
-        "type": "RepeatGroupDTO", "numberOfIterations": 3,
+        "type": "RepeatGroupDTO",
+        "numberOfIterations": 3,
         "endCondition": {"conditionTypeId": 7, "conditionTypeKey": "iterations"},
-        "endConditionValue": 3, "workoutSteps": [],
+        "endConditionValue": 3,
+        "workoutSteps": [],
     }
     mock_garmin_client.upload_workout.return_value = {"workoutId": 123}
 
@@ -185,17 +205,20 @@ async def test_upload_keeps_explicit_repeat_group_end_condition_value(
     )
 
     assert json.loads(result[0][0].text)["status"] == "success"
-    sent_group = mock_garmin_client.upload_workout.call_args.args[0][
-        "workoutSegments"][0]["workoutSteps"][0]
+    sent_group = mock_garmin_client.upload_workout.call_args.args[0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert sent_group["endConditionValue"] == 3
     assert sent_group["numberOfIterations"] == 3
 
 
 @pytest.mark.asyncio
-async def test_upload_normalizes_string_condition_and_target_ids(app_with_workouts, mock_garmin_client):
-    step = _timed_interval_step({
-        "workoutTargetTypeId": "1", "workoutTargetTypeKey": "no.target"
-    })
+async def test_upload_normalizes_string_condition_and_target_ids(
+    app_with_workouts, mock_garmin_client
+):
+    step = _timed_interval_step(
+        {"workoutTargetTypeId": "1", "workoutTargetTypeKey": "no.target"}
+    )
     step["endCondition"]["conditionTypeId"] = "2"
     mock_garmin_client.upload_workout.return_value = {"workoutId": 123}
 
@@ -212,7 +235,9 @@ async def test_upload_normalizes_string_condition_and_target_ids(app_with_workou
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("shape", ["segments", "steps", "nested_steps"])
-async def test_upload_null_step_lists_have_a_field_error(app_with_workouts, mock_garmin_client, shape):
+async def test_upload_null_step_lists_have_a_field_error(
+    app_with_workouts, mock_garmin_client, shape
+):
     payload = _running_workout_with_steps([])
     expected_path = "workoutSegments"
     if shape == "segments":
@@ -221,22 +246,26 @@ async def test_upload_null_step_lists_have_a_field_error(app_with_workouts, mock
         payload["workoutSegments"][0]["workoutSteps"] = None
         expected_path += "[0].workoutSteps"
     else:
-        payload["workoutSegments"][0]["workoutSteps"] = [{
-            "type": "RepeatGroupDTO", "workoutSteps": None
-        }]
+        payload["workoutSegments"][0]["workoutSteps"] = [
+            {"type": "RepeatGroupDTO", "workoutSteps": None}
+        ]
         expected_path += "[0].workoutSteps[0].workoutSteps"
 
-    result = await app_with_workouts.call_tool("upload_workout", {"workout_data": payload})
+    result = await app_with_workouts.call_tool(
+        "upload_workout", {"workout_data": payload}
+    )
 
     assert f"{expected_path} must be a list" in result[0][0].text
     mock_garmin_client.upload_workout.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_get_workouts_keeps_garmin_estimated_metrics(app_with_workouts, mock_garmin_client):
-    mock_garmin_client.get_workouts.return_value = [{
-        **MOCK_SWIM_WORKOUT_DETAILS, "estimatedDurationInSecs": 3600
-    }]
+async def test_get_workouts_keeps_garmin_estimated_metrics(
+    app_with_workouts, mock_garmin_client
+):
+    mock_garmin_client.get_workouts.return_value = [
+        {**MOCK_SWIM_WORKOUT_DETAILS, "estimatedDurationInSecs": 3600}
+    ]
 
     result = await app_with_workouts.call_tool("get_workouts", {})
 
@@ -251,17 +280,22 @@ async def test_get_workout_pace_targets_include_mps_units(
     app_with_workouts, mock_garmin_client, secondary
 ):
     prefix = "secondary" if secondary else ""
+
     def target_field(name):
         return prefix + name[0].upper() + name[1:] if prefix else name
+
     step = {
         target_field("targetType"): {
-            "workoutTargetTypeId": 6, "workoutTargetTypeKey": "pace.zone"
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
         },
         target_field("targetValueOne"): 2.777,
         target_field("targetValueTwo"): 2.472,
         target_field("targetValueUnit"): None,
     }
-    mock_garmin_client.get_workout_by_id.return_value = _running_workout_with_steps([step])
+    mock_garmin_client.get_workout_by_id.return_value = _running_workout_with_steps(
+        [step]
+    )
 
     result = await app_with_workouts.call_tool("get_workout_by_id", {"workout_id": 123})
 
@@ -280,7 +314,9 @@ async def test_schedule_workout_accepts_all_success_statuses(
 ):
     mock_garmin_client.client.post.return_value = Mock(status_code=status_code)
     schedule = {"workout_id": 123, "calendar_date": "2026-10-20"}
-    arguments = schedule if tool_name == "schedule_workout" else {"schedules": [schedule]}
+    arguments = (
+        schedule if tool_name == "schedule_workout" else {"schedules": [schedule]}
+    )
 
     result = await app_with_workouts.call_tool(tool_name, arguments)
 
@@ -296,10 +332,7 @@ async def test_get_workouts_tool(app_with_workouts, mock_garmin_client):
     mock_garmin_client.get_workouts.return_value = MOCK_WORKOUTS
 
     # Call tool
-    result = await app_with_workouts.call_tool(
-        "get_workouts",
-        {}
-    )
+    result = await app_with_workouts.call_tool("get_workouts", {})
 
     # Verify
     assert result is not None
@@ -307,7 +340,9 @@ async def test_get_workouts_tool(app_with_workouts, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_get_workouts_pages_through_whole_library(app_with_workouts, mock_garmin_client):
+async def test_get_workouts_pages_through_whole_library(
+    app_with_workouts, mock_garmin_client
+):
     """get_workouts returns every workout, not just the library's first page of 100."""
     import json as json_module
 
@@ -344,12 +379,18 @@ async def test_get_workouts_stops_when_garmin_repeats_a_page(
 
 
 @pytest.mark.asyncio
-async def test_get_workouts_handles_null_sport_type(app_with_workouts, mock_garmin_client):
+async def test_get_workouts_handles_null_sport_type(
+    app_with_workouts, mock_garmin_client
+):
     """An explicit null sportType on one workout must not fail the whole list."""
     import json as json_module
 
     mock_garmin_client.get_workouts.return_value = [
-        {"workoutId": 1, "workoutName": "Easy Run", "sportType": {"sportTypeKey": "running"}},
+        {
+            "workoutId": 1,
+            "workoutName": "Easy Run",
+            "sportType": {"sportTypeKey": "running"},
+        },
         {"workoutId": 2, "workoutName": "Imported", "sportType": None},
     ]
 
@@ -373,8 +414,7 @@ async def test_get_workout_by_id_tool(app_with_workouts, mock_garmin_client):
     # Call tool with numeric ID (FastMCP passes numeric strings as int)
     workout_id = 123456
     result = await app_with_workouts.call_tool(
-        "get_workout_by_id",
-        {"workout_id": workout_id}
+        "get_workout_by_id", {"workout_id": workout_id}
     )
 
     # Verify - tool converts to int for numeric IDs
@@ -408,13 +448,23 @@ async def test_get_workout_by_id_tool(app_with_workouts, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_get_workout_by_id_tool_keeps_target_units(app_with_workouts, mock_garmin_client):
+async def test_get_workout_by_id_tool_keeps_target_units(
+    app_with_workouts, mock_garmin_client
+):
     """Target units survive curation; without them a range in % FTP reads as watts"""
     import json as json_module
 
     # Shapes as Garmin Connect returns them for a workout uploaded with these targets
-    power = {"workoutTargetTypeId": 2, "workoutTargetTypeKey": "power.zone", "displayOrder": 2}
-    cadence = {"workoutTargetTypeId": 3, "workoutTargetTypeKey": "cadence", "displayOrder": 3}
+    power = {
+        "workoutTargetTypeId": 2,
+        "workoutTargetTypeKey": "power.zone",
+        "displayOrder": 2,
+    }
+    cadence = {
+        "workoutTargetTypeId": 3,
+        "workoutTargetTypeKey": "cadence",
+        "displayOrder": 3,
+    }
     percent = {"unitId": 253, "unitKey": "percent", "factor": 1.0}
     mock_garmin_client.get_workout_by_id.return_value = {
         "workoutId": 1,
@@ -422,37 +472,39 @@ async def test_get_workout_by_id_tool_keeps_target_units(app_with_workouts, mock
         "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
         "poolLength": None,
         "poolLengthUnit": None,
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
-            "workoutSteps": [
-                {
-                    "type": "ExecutableStepDTO",
-                    "stepOrder": 1,
-                    "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                    "targetType": power,
-                    "targetValueOne": 76.0,
-                    "targetValueTwo": 81.0,
-                    "targetValueUnit": percent,
-                    "secondaryTargetType": cadence,
-                    "secondaryTargetValueOne": 85.0,
-                    "secondaryTargetValueTwo": 95.0,
-                    "secondaryTargetValueUnit": None,
-                },
-                {
-                    "type": "ExecutableStepDTO",
-                    "stepOrder": 2,
-                    "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                    "targetType": cadence,
-                    "targetValueOne": 85.0,
-                    "targetValueTwo": 95.0,
-                    "secondaryTargetType": power,
-                    "secondaryTargetValueOne": 76.0,
-                    "secondaryTargetValueTwo": 81.0,
-                    "secondaryTargetValueUnit": percent,
-                },
-            ],
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "targetType": power,
+                        "targetValueOne": 76.0,
+                        "targetValueTwo": 81.0,
+                        "targetValueUnit": percent,
+                        "secondaryTargetType": cadence,
+                        "secondaryTargetValueOne": 85.0,
+                        "secondaryTargetValueTwo": 95.0,
+                        "secondaryTargetValueUnit": None,
+                    },
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 2,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "targetType": cadence,
+                        "targetValueOne": 85.0,
+                        "targetValueTwo": 95.0,
+                        "secondaryTargetType": power,
+                        "secondaryTargetValueOne": 76.0,
+                        "secondaryTargetValueTwo": 81.0,
+                        "secondaryTargetValueUnit": percent,
+                    },
+                ],
+            }
+        ],
     }
 
     result = await app_with_workouts.call_tool("get_workout_by_id", {"workout_id": 1})
@@ -467,7 +519,9 @@ async def test_get_workout_by_id_tool_keeps_target_units(app_with_workouts, mock
 
 
 @pytest.mark.asyncio
-async def test_get_workout_by_id_tool_keeps_pool_length(app_with_workouts, mock_garmin_client):
+async def test_get_workout_by_id_tool_keeps_pool_length(
+    app_with_workouts, mock_garmin_client
+):
     """Pool length is set on the workout, not the segment"""
     import json as json_module
 
@@ -477,13 +531,15 @@ async def test_get_workout_by_id_tool_keeps_pool_length(app_with_workouts, mock_
         "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
         "poolLength": 50.0,
         "poolLengthUnit": {"unitId": 1, "unitKey": "meter", "factor": 100.0},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
-            "poolLength": None,
-            "poolLengthUnit": None,
-            "workoutSteps": [],
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
+                "poolLength": None,
+                "poolLengthUnit": None,
+                "workoutSteps": [],
+            }
+        ],
     }
 
     result = await app_with_workouts.call_tool("get_workout_by_id", {"workout_id": 1})
@@ -494,15 +550,16 @@ async def test_get_workout_by_id_tool_keeps_pool_length(app_with_workouts, mock_
 
 
 @pytest.mark.asyncio
-async def test_get_workout_by_id_tool_raw_returns_garmin_json(app_with_workouts, mock_garmin_client):
+async def test_get_workout_by_id_tool_raw_returns_garmin_json(
+    app_with_workouts, mock_garmin_client
+):
     """raw=True returns Garmin's workout JSON unchanged instead of the curated summary"""
     import json as json_module
 
     mock_garmin_client.get_workout_by_id.return_value = MOCK_WORKOUT_DETAILS
 
     result = await app_with_workouts.call_tool(
-        "get_workout_by_id",
-        {"workout_id": 123456, "raw": True}
+        "get_workout_by_id", {"workout_id": 123456, "raw": True}
     )
 
     assert json_module.loads(result[0][0].text) == MOCK_WORKOUT_DETAILS
@@ -544,8 +601,7 @@ async def test_get_workout_by_id_tool_handles_swim_secondary_targets(
     mock_garmin_client.get_workout_by_id.return_value = MOCK_SWIM_WORKOUT_DETAILS
 
     result = await app_with_workouts.call_tool(
-        "get_workout_by_id",
-        {"workout_id": 1528077786}
+        "get_workout_by_id", {"workout_id": 1528077786}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -591,25 +647,31 @@ async def test_get_workout_by_id_tool_ignores_malformed_target_blocks(
         "workoutId": 123457,
         "workoutName": "Malformed Swim Workout",
         "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 1, "stepTypeKey": "warmup"},
-                "endCondition": {"conditionTypeId": 3, "conditionTypeKey": "distance"},
-                "endConditionValue": 100.0,
-                "targetType": "pace.zone",
-                "secondaryTargetType": [],
-            }]
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 4, "sportTypeKey": "swimming"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 1, "stepTypeKey": "warmup"},
+                        "endCondition": {
+                            "conditionTypeId": 3,
+                            "conditionTypeKey": "distance",
+                        },
+                        "endConditionValue": 100.0,
+                        "targetType": "pace.zone",
+                        "secondaryTargetType": [],
+                    }
+                ],
+            }
+        ],
     }
     mock_garmin_client.get_workout_by_id.return_value = malformed_workout
 
     result = await app_with_workouts.call_tool(
-        "get_workout_by_id",
-        {"workout_id": 123457}
+        "get_workout_by_id", {"workout_id": 123457}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -637,27 +699,36 @@ async def test_get_workout_by_uuid_tool(app_with_workouts, mock_garmin_client):
         "workoutPhrase": "AEROBIC_LOW_SHORTAGE_BASE",
         "trainingEffectLabel": "AEROBIC_BASE",
         "estimatedTrainingEffect": 2.3,
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                "endConditionValue": 2160.0,
-                "targetType": {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "pace.zone"},
-                "targetValueOne": 2.777,
-                "targetValueTwo": 2.472
-            }]
-        }]
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
+                        "endConditionValue": 2160.0,
+                        "targetType": {
+                            "workoutTargetTypeId": 6,
+                            "workoutTargetTypeKey": "pace.zone",
+                        },
+                        "targetValueOne": 2.777,
+                        "targetValueTwo": 2.472,
+                    }
+                ],
+            }
+        ],
     }
 
     # Call tool with UUID (contains dashes)
     workout_uuid = "d7a5491b-42a5-4d2d-ba38-4e414fc03caf"
     result = await app_with_workouts.call_tool(
-        "get_workout_by_id",
-        {"workout_id": workout_uuid}
+        "get_workout_by_id", {"workout_id": workout_uuid}
     )
 
     # Verify fbt-adaptive endpoint was called
@@ -691,15 +762,14 @@ async def test_download_workout_tool(app_with_workouts, mock_garmin_client):
     workout_data = {
         "workoutId": 123456,
         "workoutName": "5K Tempo Run",
-        "data": "...workout file content..."
+        "data": "...workout file content...",
     }
     mock_garmin_client.download_workout.return_value = workout_data
 
     # Call tool
     workout_id = 123456
     result = await app_with_workouts.call_tool(
-        "download_workout",
-        {"workout_id": workout_id}
+        "download_workout", {"workout_id": workout_id}
     )
 
     # Verify
@@ -711,17 +781,13 @@ async def test_download_workout_tool(app_with_workouts, mock_garmin_client):
 async def test_upload_workout_tool(app_with_workouts, mock_garmin_client):
     """Test upload_workout tool uploads new workout"""
     # Setup mock
-    upload_response = {
-        "workoutId": 123457,
-        "workoutName": "New Workout"
-    }
+    upload_response = {"workoutId": 123457, "workoutName": "New Workout"}
     mock_garmin_client.upload_workout.return_value = upload_response
 
     # Call tool - pass dict which is passed directly to API
     workout_data = {"workoutName": "New Workout", "sportType": {"sportTypeId": 1}}
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     # Verify - dict is passed directly to the API
@@ -747,7 +813,9 @@ async def test_upload_workout_sport_type_ids_match_reference(app_with_workouts):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"])
+@pytest.mark.parametrize(
+    "tool_name", ["upload_workout", "upload_workouts", "schedule_workouts"]
+)
 async def test_workout_upload_tools_document_pace_units(app_with_workouts, tool_name):
     """Tools that accept raw target values say pace is in m/s, not min/km."""
     tools = {tool.name: tool for tool in await app_with_workouts.list_tools()}
@@ -755,29 +823,44 @@ async def test_workout_upload_tools_document_pace_units(app_with_workouts, tool_
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_passes_percent_ftp_range_through(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_passes_percent_ftp_range_through(
+    app_with_workouts, mock_garmin_client
+):
     """A custom % FTP range reaches Garmin unchanged; without the unit it means watts"""
     import copy
 
-    mock_garmin_client.upload_workout.return_value = {"workoutId": 1, "workoutName": "Sweet spot"}
+    mock_garmin_client.upload_workout.return_value = {
+        "workoutId": 1,
+        "workoutName": "Sweet spot",
+    }
     workout_data = {
         "workoutName": "Sweet spot",
         "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                "endConditionValue": 600.0,
-                "targetType": {"workoutTargetTypeId": 2, "workoutTargetTypeKey": "power.zone"},
-                "targetValueOne": 76.0,
-                "targetValueTwo": 81.0,
-                "targetValueUnit": {"unitKey": "percent"},
-            }],
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
+                        "endConditionValue": 600.0,
+                        "targetType": {
+                            "workoutTargetTypeId": 2,
+                            "workoutTargetTypeKey": "power.zone",
+                        },
+                        "targetValueOne": 76.0,
+                        "targetValueTwo": 81.0,
+                        "targetValueUnit": {"unitKey": "percent"},
+                    }
+                ],
+            }
+        ],
     }
     expected = copy.deepcopy(workout_data)
 
@@ -809,9 +892,9 @@ async def test_upload_workout_promotes_bounds_nested_inside_target_type(
 
     result_data = json_module.loads(result[0][0].text)
     assert result_data["status"] == "success"
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["targetValueOne"] == 2.0833333
     assert called_step["targetValueTwo"] == 1.9607843
     assert "targetValueOne" not in called_step["targetType"]
@@ -828,17 +911,19 @@ async def test_upload_workout_promotes_nested_bounds_inside_repeat_group(
         "workoutName": "Issue 210 Repeat",
     }
     workout_data = _running_workout_with_steps(
-        [{
-            "type": "RepeatGroupDTO",
-            "stepOrder": 1,
-            "numberOfIterations": 3,
-            "endCondition": {
-                "conditionTypeId": 7,
-                "conditionTypeKey": "iterations",
-            },
-            "endConditionValue": 3,
-            "workoutSteps": [_distance_pace_step_with_nested_bounds()],
-        }],
+        [
+            {
+                "type": "RepeatGroupDTO",
+                "stepOrder": 1,
+                "numberOfIterations": 3,
+                "endCondition": {
+                    "conditionTypeId": 7,
+                    "conditionTypeKey": "iterations",
+                },
+                "endConditionValue": 3,
+                "workoutSteps": [_distance_pace_step_with_nested_bounds()],
+            }
+        ],
         name="Issue 210 Repeat",
     )
 
@@ -847,9 +932,9 @@ async def test_upload_workout_promotes_nested_bounds_inside_repeat_group(
         {"workout_data": workout_data},
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]["workoutSteps"][0]
     assert called_step["targetValueOne"] == 2.0833333
     assert called_step["targetValueTwo"] == 1.9607843
     assert set(called_step["targetType"]) == {
@@ -910,9 +995,9 @@ async def test_upload_workout_promotes_zone_nested_inside_target_type(
         {"workout_data": workout_data},
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["zoneNumber"] == 3
     assert "zoneNumber" not in called_step["targetType"]
 
@@ -942,9 +1027,9 @@ async def test_upload_workout_promotes_nested_hr_zone_value_before_hr_fix(
         {"workout_data": workout_data},
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["zoneNumber"] == 3
     assert "targetValueOne" not in called_step
     assert "targetValueOne" not in called_step["targetType"]
@@ -977,9 +1062,9 @@ async def test_upload_workout_promotes_bounds_nested_inside_secondary_target_typ
         {"workout_data": workout_data},
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["secondaryTargetValueOne"] == 0.45
     assert called_step["secondaryTargetValueTwo"] == 0.6916667
     assert "secondaryTargetValueOne" not in called_step["secondaryTargetType"]
@@ -1010,7 +1095,9 @@ async def test_upload_workout_rejects_zone_mixed_with_custom_range(
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_fixes_hr_zone_target(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_fixes_hr_zone_target(
+    app_with_workouts, mock_garmin_client
+):
     """Test upload_workout converts targetValueOne to zoneNumber for HR zone targets"""
     import json as json_module
 
@@ -1021,24 +1108,33 @@ async def test_upload_workout_fixes_hr_zone_target(app_with_workouts, mock_garmi
     workout_data = {
         "workoutName": "HR Zone Workout",
         "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                "endConditionValue": 600,
-                "targetType": {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"},
-                "targetValueOne": 3,
-            }]
-        }]
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
+                        "endConditionValue": 600,
+                        "targetType": {
+                            "workoutTargetTypeId": 4,
+                            "workoutTargetTypeKey": "heart.rate.zone",
+                        },
+                        "targetValueOne": 3,
+                    }
+                ],
+            }
+        ],
     }
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     # Verify the data sent to Garmin API was fixed
@@ -1053,7 +1149,9 @@ async def test_upload_workout_fixes_hr_zone_target(app_with_workouts, mock_garmi
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_fixes_hr_zone_in_repeat_group(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_fixes_hr_zone_in_repeat_group(
+    app_with_workouts, mock_garmin_client
+):
     """Test upload_workout fixes HR zone targets inside RepeatGroupDTO"""
     import json as json_module
 
@@ -1063,45 +1161,68 @@ async def test_upload_workout_fixes_hr_zone_in_repeat_group(app_with_workouts, m
     workout_data = {
         "workoutName": "Repeat HR Zone",
         "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": [{
-                "type": "RepeatGroupDTO",
-                "stepOrder": 1,
-                "numberOfIterations": 2,
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
                 "workoutSteps": [
                     {
-                        "type": "ExecutableStepDTO",
+                        "type": "RepeatGroupDTO",
                         "stepOrder": 1,
-                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                        "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                        "endConditionValue": 600,
-                        "targetType": {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"},
-                        "targetValueOne": 3,
-                        "targetValueTwo": 3,
-                    },
-                    {
-                        "type": "ExecutableStepDTO",
-                        "stepOrder": 2,
-                        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-                        "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                        "endConditionValue": 240,
-                        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
+                        "numberOfIterations": 2,
+                        "workoutSteps": [
+                            {
+                                "type": "ExecutableStepDTO",
+                                "stepOrder": 1,
+                                "stepType": {
+                                    "stepTypeId": 3,
+                                    "stepTypeKey": "interval",
+                                },
+                                "endCondition": {
+                                    "conditionTypeId": 2,
+                                    "conditionTypeKey": "time",
+                                },
+                                "endConditionValue": 600,
+                                "targetType": {
+                                    "workoutTargetTypeId": 4,
+                                    "workoutTargetTypeKey": "heart.rate.zone",
+                                },
+                                "targetValueOne": 3,
+                                "targetValueTwo": 3,
+                            },
+                            {
+                                "type": "ExecutableStepDTO",
+                                "stepOrder": 2,
+                                "stepType": {
+                                    "stepTypeId": 4,
+                                    "stepTypeKey": "recovery",
+                                },
+                                "endCondition": {
+                                    "conditionTypeId": 2,
+                                    "conditionTypeKey": "time",
+                                },
+                                "endConditionValue": 240,
+                                "targetType": {
+                                    "workoutTargetTypeId": 1,
+                                    "workoutTargetTypeKey": "no.target",
+                                },
+                            },
+                        ],
                     }
-                ]
-            }]
-        }]
+                ],
+            }
+        ],
     }
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     # Verify nested step was fixed
     called_data = mock_garmin_client.upload_workout.call_args[0][0]
-    interval_step = called_data["workoutSegments"][0]["workoutSteps"][0]["workoutSteps"][0]
+    interval_step = called_data["workoutSegments"][0]["workoutSteps"][0][
+        "workoutSteps"
+    ][0]
     assert interval_step["zoneNumber"] == 3
     assert "targetValueOne" not in interval_step
     assert "targetValueTwo" not in interval_step
@@ -1115,18 +1236,27 @@ async def test_upload_workout_rejects_mismatched_end_condition_id(
     app_with_workouts, mock_garmin_client
 ):
     """Reject payloads Garmin would reinterpret using conditionTypeId."""
-    workout_data = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeId": 4, "conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }])
+    workout_data = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {
+                    "conditionTypeId": 4,
+                    "conditionTypeKey": "heart.rate",
+                },
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ]
+    )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert result is not None
@@ -1138,16 +1268,21 @@ async def test_upload_workout_rejects_mismatched_end_condition_id(
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_rejects_target_type_mismatch(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_rejects_target_type_mismatch(
+    app_with_workouts, mock_garmin_client
+):
     """Reject targetType IDs that Garmin would reinterpret as another target."""
     workout_data = _running_workout_with_steps(
-        [_timed_interval_step({"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"})],
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+            )
+        ],
         name="Bad HR Target",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert "targetType mismatch" in result[0][0].text
@@ -1162,22 +1297,31 @@ async def test_upload_workout_accepts_heart_rate_end_condition_id(
     app_with_workouts, mock_garmin_client
 ):
     """Accept the canonical Garmin id/key pair for heart-rate end conditions."""
-    workout_data = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeId": 6, "conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }])
+    workout_data = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {
+                    "conditionTypeId": 6,
+                    "conditionTypeKey": "heart.rate",
+                },
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ]
+    )
     mock_garmin_client.upload_workout.return_value = {
         "workoutId": 123460,
         "workoutName": "Validation Workout",
     }
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert result is not None
@@ -1185,7 +1329,9 @@ async def test_upload_workout_accepts_heart_rate_end_condition_id(
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_accepts_custom_hr_range(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_accepts_custom_hr_range(
+    app_with_workouts, mock_garmin_client
+):
     """Custom HR bpm ranges use heart.rate.zone with targetValueOne/targetValueTwo."""
     import json as json_module
 
@@ -1194,13 +1340,16 @@ async def test_upload_workout_accepts_custom_hr_range(app_with_workouts, mock_ga
         "workoutName": "Custom HR Range",
     }
     workout_data = _running_workout_with_steps(
-        [_timed_interval_step({"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"})],
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"}
+            )
+        ],
         name="Custom HR Range",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     called_data = mock_garmin_client.upload_workout.call_args[0][0]
@@ -1218,24 +1367,38 @@ async def test_upload_workout_rejects_nested_end_condition_mismatch(
     app_with_workouts, mock_garmin_client
 ):
     """Validate nested RepeatGroupDTO workout steps before upload."""
-    workout_data = _running_workout_with_steps([{
-        "type": "RepeatGroupDTO",
-        "stepOrder": 1,
-        "numberOfIterations": 2,
-        "endCondition": {"conditionTypeId": 7, "conditionTypeKey": "iterations"},
-        "workoutSteps": [{
-            "type": "ExecutableStepDTO",
-            "stepOrder": 1,
-            "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-            "endCondition": {"conditionTypeId": 4, "conditionTypeKey": "heart.rate"},
-            "endConditionValue": 145.0,
-            "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-        }],
-    }])
+    workout_data = _running_workout_with_steps(
+        [
+            {
+                "type": "RepeatGroupDTO",
+                "stepOrder": 1,
+                "numberOfIterations": 2,
+                "endCondition": {
+                    "conditionTypeId": 7,
+                    "conditionTypeKey": "iterations",
+                },
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                        "endCondition": {
+                            "conditionTypeId": 4,
+                            "conditionTypeKey": "heart.rate",
+                        },
+                        "endConditionValue": 145.0,
+                        "targetType": {
+                            "workoutTargetTypeId": 1,
+                            "workoutTargetTypeKey": "no.target",
+                        },
+                    }
+                ],
+            }
+        ]
+    )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert result is not None
@@ -1246,25 +1409,33 @@ async def test_upload_workout_rejects_nested_end_condition_mismatch(
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_rejects_nested_target_type_mismatch(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_rejects_nested_target_type_mismatch(
+    app_with_workouts, mock_garmin_client
+):
     """Reject mismatched targetType blocks inside RepeatGroupDTO steps."""
-    bad_step = _timed_interval_step({"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"})
+    bad_step = _timed_interval_step(
+        {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+    )
     workout_data = _running_workout_with_steps(
-        [{
-            "type": "RepeatGroupDTO",
-            "stepOrder": 1,
-            "numberOfIterations": 2,
-            "workoutSteps": [bad_step],
-        }],
+        [
+            {
+                "type": "RepeatGroupDTO",
+                "stepOrder": 1,
+                "numberOfIterations": 2,
+                "workoutSteps": [bad_step],
+            }
+        ],
         name="Nested Bad HR Target",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
-    assert "workoutSegments[0].workoutSteps[0].workoutSteps[0].targetType mismatch" in result[0][0].text
+    assert (
+        "workoutSegments[0].workoutSteps[0].workoutSteps[0].targetType mismatch"
+        in result[0][0].text
+    )
     mock_garmin_client.upload_workout.assert_not_called()
 
 
@@ -1273,18 +1444,24 @@ async def test_upload_workout_rejects_missing_end_condition_id(
     app_with_workouts, mock_garmin_client
 ):
     """Return a local validation error instead of Garmin's id=0 API error."""
-    workout_data = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }])
+    workout_data = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {"conditionTypeKey": "heart.rate"},
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ]
+    )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert result is not None
@@ -1294,10 +1471,15 @@ async def test_upload_workout_rejects_missing_end_condition_id(
 
 
 @pytest.mark.asyncio
-async def test_upload_workout_rejects_secondary_target_type_mismatch(app_with_workouts, mock_garmin_client):
+async def test_upload_workout_rejects_secondary_target_type_mismatch(
+    app_with_workouts, mock_garmin_client
+):
     """Reject mismatched secondaryTargetType blocks before Garmin reinterprets them."""
     step = _timed_interval_step(None)
-    step["secondaryTargetType"] = {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+    step["secondaryTargetType"] = {
+        "workoutTargetTypeId": 6,
+        "workoutTargetTypeKey": "heart.rate",
+    }
     step["secondaryTargetValueOne"] = 143
     step["secondaryTargetValueTwo"] = 157
     workout_data = _running_workout_with_steps(
@@ -1306,8 +1488,7 @@ async def test_upload_workout_rejects_secondary_target_type_mismatch(app_with_wo
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert "secondaryTargetType mismatch" in result[0][0].text
@@ -1329,14 +1510,16 @@ async def test_upload_workout_accepts_secondary_target_type_with_null_primary(
         "workoutName": "Secondary Pace Target",
     }
     step = _timed_interval_step(None)
-    step["secondaryTargetType"] = {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "pace.zone"}
+    step["secondaryTargetType"] = {
+        "workoutTargetTypeId": 6,
+        "workoutTargetTypeKey": "pace.zone",
+    }
     step["secondaryTargetValueOne"] = 0.45
     step["secondaryTargetValueTwo"] = 0.6916667
     workout_data = _running_workout_with_steps([step], name="Secondary Pace Target")
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     called_data = mock_garmin_client.upload_workout.call_args[0][0]
@@ -1354,20 +1537,24 @@ async def test_upload_workout_rejects_nested_secondary_target_type_mismatch(
 ):
     """Reject mismatched secondaryTargetType blocks inside RepeatGroupDTO steps."""
     bad_step = _timed_interval_step(None)
-    bad_step["secondaryTargetType"] = {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+    bad_step["secondaryTargetType"] = {
+        "workoutTargetTypeId": 6,
+        "workoutTargetTypeKey": "heart.rate",
+    }
     workout_data = _running_workout_with_steps(
-        [{
-            "type": "RepeatGroupDTO",
-            "stepOrder": 1,
-            "numberOfIterations": 2,
-            "workoutSteps": [bad_step],
-        }],
+        [
+            {
+                "type": "RepeatGroupDTO",
+                "stepOrder": 1,
+                "numberOfIterations": 2,
+                "workoutSteps": [bad_step],
+            }
+        ],
         name="Nested Bad Secondary HR Target",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert (
@@ -1381,20 +1568,25 @@ async def test_upload_workout_rejects_nested_secondary_target_type_mismatch(
 # Cycling power target tests (Issue #155)
 # ---------------------------------------------------------------------------
 
+
 def _cycling_workout_with_steps(steps, name="Cycling Validation Workout"):
     return {
         "workoutName": name,
         "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
-            "workoutSteps": steps,
-        }],
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 2, "sportTypeKey": "cycling"},
+                "workoutSteps": steps,
+            }
+        ],
     }
 
 
 @pytest.mark.asyncio
-async def test_upload_cycling_workout_power_between_accepted(app_with_workouts, mock_garmin_client):
+async def test_upload_cycling_workout_power_between_accepted(
+    app_with_workouts, mock_garmin_client
+):
     """Cycling absolute watt range (power.between) uses workoutTargetTypeId 6.
 
     Fix for Issue #155: power.between must use ID 6, not ID 2.
@@ -1407,22 +1599,26 @@ async def test_upload_cycling_workout_power_between_accepted(app_with_workouts, 
         "workoutName": "Cycling Power Between Test",
     }
     workout_data = _cycling_workout_with_steps(
-        [{
-            "type": "ExecutableStepDTO",
-            "stepOrder": 1,
-            "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-            "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-            "endConditionValue": 600.0,
-            "targetType": {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "power.between"},
-            "targetValueOne": 200,
-            "targetValueTwo": 250,
-        }],
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                "endConditionValue": 600.0,
+                "targetType": {
+                    "workoutTargetTypeId": 6,
+                    "workoutTargetTypeKey": "power.between",
+                },
+                "targetValueOne": 200,
+                "targetValueTwo": 250,
+            }
+        ],
         name="Cycling Power Between Test",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -1438,7 +1634,9 @@ async def test_upload_cycling_workout_power_between_accepted(app_with_workouts, 
 
 
 @pytest.mark.asyncio
-async def test_upload_cycling_workout_power_zone_accepted(app_with_workouts, mock_garmin_client):
+async def test_upload_cycling_workout_power_zone_accepted(
+    app_with_workouts, mock_garmin_client
+):
     """Cycling zone-based power (power.zone) uses workoutTargetTypeId 2 with zoneNumber."""
     import json as json_module
 
@@ -1447,21 +1645,25 @@ async def test_upload_cycling_workout_power_zone_accepted(app_with_workouts, moc
         "workoutName": "Cycling Power Zone Test",
     }
     workout_data = _cycling_workout_with_steps(
-        [{
-            "type": "ExecutableStepDTO",
-            "stepOrder": 1,
-            "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-            "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-            "endConditionValue": 1200.0,
-            "targetType": {"workoutTargetTypeId": 2, "workoutTargetTypeKey": "power.zone"},
-            "zoneNumber": 3,
-        }],
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                "endConditionValue": 1200.0,
+                "targetType": {
+                    "workoutTargetTypeId": 2,
+                    "workoutTargetTypeKey": "power.zone",
+                },
+                "zoneNumber": 3,
+            }
+        ],
         name="Cycling Power Zone Test",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -1485,27 +1687,34 @@ async def test_upload_cycling_workout_wrong_id_for_power_between_rejected(
     The validator catches this mismatch before upload.
     """
     workout_data = _cycling_workout_with_steps(
-        [{
-            "type": "ExecutableStepDTO",
-            "stepOrder": 1,
-            "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-            "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-            "endConditionValue": 600.0,
-            "targetType": {"workoutTargetTypeId": 2, "workoutTargetTypeKey": "power.between"},
-            "targetValueOne": 200,
-            "targetValueTwo": 250,
-        }],
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                "endConditionValue": 600.0,
+                "targetType": {
+                    "workoutTargetTypeId": 2,
+                    "workoutTargetTypeKey": "power.between",
+                },
+                "targetValueOne": 200,
+                "targetValueTwo": 250,
+            }
+        ],
         name="Bad Power Between",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert "targetType mismatch" in result[0][0].text
     # ID 2 maps to 'power.zone' only (single key) so the error names it directly
-    assert "workoutTargetTypeId 2 is 'power.zone', not 'power.between'" in result[0][0].text
+    assert (
+        "workoutTargetTypeId 2 is 'power.zone', not 'power.between'"
+        in result[0][0].text
+    )
     mock_garmin_client.upload_workout.assert_not_called()
 
 
@@ -1518,21 +1727,25 @@ async def test_upload_cycling_workout_wrong_id_for_power_zone_rejected(
     ID 6 is valid for 'pace.zone' and 'power.between' only, not 'power.zone'.
     """
     workout_data = _cycling_workout_with_steps(
-        [{
-            "type": "ExecutableStepDTO",
-            "stepOrder": 1,
-            "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-            "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-            "endConditionValue": 600.0,
-            "targetType": {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "power.zone"},
-            "zoneNumber": 3,
-        }],
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                "endConditionValue": 600.0,
+                "targetType": {
+                    "workoutTargetTypeId": 6,
+                    "workoutTargetTypeKey": "power.zone",
+                },
+                "zoneNumber": 3,
+            }
+        ],
         name="Bad Power Zone",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     assert "targetType mismatch" in result[0][0].text
@@ -1561,22 +1774,34 @@ async def test_upload_cycling_workout_power_between_in_repeat_group(
                 "stepType": {"stepTypeId": 1, "stepTypeKey": "warmup"},
                 "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
                 "endConditionValue": 600.0,
-                "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
             },
             {
                 "type": "RepeatGroupDTO",
                 "stepOrder": 2,
                 "numberOfIterations": 4,
-                "endCondition": {"conditionTypeId": 7, "conditionTypeKey": "iterations"},
+                "endCondition": {
+                    "conditionTypeId": 7,
+                    "conditionTypeKey": "iterations",
+                },
                 "endConditionValue": 4.0,
                 "workoutSteps": [
                     {
                         "type": "ExecutableStepDTO",
                         "stepOrder": 1,
                         "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                        "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
                         "endConditionValue": 300.0,
-                        "targetType": {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "power.between"},
+                        "targetType": {
+                            "workoutTargetTypeId": 6,
+                            "workoutTargetTypeKey": "power.between",
+                        },
                         "targetValueOne": 250,
                         "targetValueTwo": 300,
                     },
@@ -1584,9 +1809,15 @@ async def test_upload_cycling_workout_power_between_in_repeat_group(
                         "type": "ExecutableStepDTO",
                         "stepOrder": 2,
                         "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-                        "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
                         "endConditionValue": 120.0,
-                        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
+                        "targetType": {
+                            "workoutTargetTypeId": 1,
+                            "workoutTargetTypeKey": "no.target",
+                        },
                     },
                 ],
             },
@@ -1596,22 +1827,26 @@ async def test_upload_cycling_workout_power_between_in_repeat_group(
                 "stepType": {"stepTypeId": 2, "stepTypeKey": "cooldown"},
                 "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
                 "endConditionValue": 600.0,
-                "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
             },
         ],
         name="Cycling Intervals Power Between",
     )
 
     result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": workout_data}
+        "upload_workout", {"workout_data": workout_data}
     )
 
     result_data = json_module.loads(result[0][0].text)
     assert result_data["status"] == "success"
 
     called_data = mock_garmin_client.upload_workout.call_args[0][0]
-    interval_step = called_data["workoutSegments"][0]["workoutSteps"][1]["workoutSteps"][0]
+    interval_step = called_data["workoutSegments"][0]["workoutSteps"][1][
+        "workoutSteps"
+    ][0]
     assert interval_step["targetType"]["workoutTargetTypeId"] == 6
     assert interval_step["targetType"]["workoutTargetTypeKey"] == "power.between"
     assert interval_step["targetValueOne"] == 250
@@ -1636,7 +1871,7 @@ async def test_get_scheduled_workouts_tool(app_with_workouts, mock_garmin_client
                     "tpPlanName": "5K Training Plan",
                     "associatedActivityId": None,
                     "estimatedDurationInSecs": 1800,
-                    "estimatedDistanceInMeters": 5000.0
+                    "estimatedDistanceInMeters": 5000.0,
                 }
             ]
         }
@@ -1645,8 +1880,7 @@ async def test_get_scheduled_workouts_tool(app_with_workouts, mock_garmin_client
 
     # Call tool
     result = await app_with_workouts.call_tool(
-        "get_scheduled_workouts",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_scheduled_workouts", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     # Verify curation extracts correct fields
@@ -1782,8 +2016,8 @@ async def test_get_garmin_coach_workout_tools(
                                 "trainingPlanId": 12345,
                                 "fbtAdaptivePlanId": 12345,
                                 "tpType": None,
-                            }
-                        ]
+                            },
+                        ],
                     }
                 ]
             }
@@ -1793,8 +2027,7 @@ async def test_get_garmin_coach_workout_tools(
 
     # Call tool
     result = await app_with_workouts.call_tool(
-        tool_name,
-        {"calendar_date": "2024-01-15"}
+        tool_name, {"calendar_date": "2024-01-15"}
     )
 
     # Verify
@@ -2120,7 +2353,9 @@ async def test_get_training_plan_workouts_null_schedule_summaries(
 
 # Delete workout tests
 @pytest.mark.asyncio
-async def test_delete_workout_requires_confirmation(app_with_workouts, mock_garmin_client):
+async def test_delete_workout_requires_confirmation(
+    app_with_workouts, mock_garmin_client
+):
     """Test delete_workout returns a preview unless confirm=true"""
     import json as json_module
 
@@ -2130,10 +2365,7 @@ async def test_delete_workout_requires_confirmation(app_with_workouts, mock_garm
         "sportType": {"sportTypeKey": "running"},
     }
 
-    result = await app_with_workouts.call_tool(
-        "delete_workout",
-        {"workout_id": 123456}
-    )
+    result = await app_with_workouts.call_tool("delete_workout", {"workout_id": 123456})
 
     result_data = json_module.loads(result[0][0].text)
     assert result_data["status"] == "needs_confirmation"
@@ -2157,8 +2389,7 @@ async def test_delete_workout_success(app_with_workouts, mock_garmin_client):
 
     workout_id = 123456
     result = await app_with_workouts.call_tool(
-        "delete_workout",
-        {"workout_id": workout_id, "confirm": True}
+        "delete_workout", {"workout_id": workout_id, "confirm": True}
     )
 
     assert result is not None
@@ -2179,8 +2410,7 @@ async def test_delete_workout_failure(app_with_workouts, mock_garmin_client):
 
     workout_id = 999999
     result = await app_with_workouts.call_tool(
-        "delete_workout",
-        {"workout_id": workout_id, "confirm": True}
+        "delete_workout", {"workout_id": workout_id, "confirm": True}
     )
 
     assert result is not None
@@ -2199,8 +2429,7 @@ async def test_delete_workout_exception(app_with_workouts, mock_garmin_client):
     mock_garmin_client.get_workout_by_id.return_value = {"workoutId": 123456}
 
     result = await app_with_workouts.call_tool(
-        "delete_workout",
-        {"workout_id": 123456, "confirm": True}
+        "delete_workout", {"workout_id": 123456, "confirm": True}
     )
 
     assert result is not None
@@ -2210,7 +2439,9 @@ async def test_delete_workout_exception(app_with_workouts, mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_delete_workout_handles_null_sport_type(app_with_workouts, mock_garmin_client):
+async def test_delete_workout_handles_null_sport_type(
+    app_with_workouts, mock_garmin_client
+):
     """A workout whose sportType is null can still be previewed and deleted."""
     import json as json_module
 
@@ -2222,8 +2453,7 @@ async def test_delete_workout_handles_null_sport_type(app_with_workouts, mock_ga
     }
 
     result = await app_with_workouts.call_tool(
-        "delete_workout",
-        {"workout_id": 123456, "confirm": True}
+        "delete_workout", {"workout_id": 123456, "confirm": True}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -2240,10 +2470,7 @@ async def test_get_workouts_no_data(app_with_workouts, mock_garmin_client):
     mock_garmin_client.get_workouts.return_value = None
 
     # Call tool
-    result = await app_with_workouts.call_tool(
-        "get_workouts",
-        {}
-    )
+    result = await app_with_workouts.call_tool("get_workouts", {})
 
     # Verify error message is returned
     assert result is not None
@@ -2256,10 +2483,7 @@ async def test_upload_workout_exception(app_with_workouts, mock_garmin_client):
     mock_garmin_client.upload_workout.side_effect = Exception("Upload failed")
 
     # Call tool with valid workout data
-    result = await app_with_workouts.call_tool(
-        "upload_workout",
-        {"workout_data": {}}
-    )
+    result = await app_with_workouts.call_tool("upload_workout", {"workout_data": {}})
 
     # Verify error is handled gracefully
     assert result is not None
@@ -2267,7 +2491,9 @@ async def test_upload_workout_exception(app_with_workouts, mock_garmin_client):
 
 # delete_workouts tests
 @pytest.mark.asyncio
-async def test_delete_workouts_requires_confirmation(app_with_workouts, mock_garmin_client):
+async def test_delete_workouts_requires_confirmation(
+    app_with_workouts, mock_garmin_client
+):
     """Test delete_workouts returns a preview unless confirm=true"""
     import json as json_module
 
@@ -2278,8 +2504,7 @@ async def test_delete_workouts_requires_confirmation(app_with_workouts, mock_gar
     }
 
     result = await app_with_workouts.call_tool(
-        "delete_workouts",
-        {"workout_ids": [123456]}
+        "delete_workouts", {"workout_ids": [123456]}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -2298,8 +2523,7 @@ async def test_delete_workouts_single(app_with_workouts, mock_garmin_client):
     mock_garmin_client.get_workout_by_id.return_value = {"workoutId": 123456}
 
     result = await app_with_workouts.call_tool(
-        "delete_workouts",
-        {"workout_ids": [123456], "confirm": True}
+        "delete_workouts", {"workout_ids": [123456], "confirm": True}
     )
 
     assert result is not None
@@ -2324,8 +2548,7 @@ async def test_delete_workouts_multiple(app_with_workouts, mock_garmin_client):
     ]
 
     result = await app_with_workouts.call_tool(
-        "delete_workouts",
-        {"workout_ids": [111, 222, 333], "confirm": True}
+        "delete_workouts", {"workout_ids": [111, 222, 333], "confirm": True}
     )
 
     assert result is not None
@@ -2351,8 +2574,7 @@ async def test_delete_workouts_partial_failure(app_with_workouts, mock_garmin_cl
     ]
 
     result = await app_with_workouts.call_tool(
-        "delete_workouts",
-        {"workout_ids": [111, 999], "confirm": True}
+        "delete_workouts", {"workout_ids": [111, 999], "confirm": True}
     )
 
     assert result is not None
@@ -2374,8 +2596,7 @@ async def test_delete_workouts_exception(app_with_workouts, mock_garmin_client):
     mock_garmin_client.get_workout_by_id.return_value = {"workoutId": 123456}
 
     result = await app_with_workouts.call_tool(
-        "delete_workouts",
-        {"workout_ids": [123456], "confirm": True}
+        "delete_workouts", {"workout_ids": [123456], "confirm": True}
     )
 
     assert result is not None
@@ -2393,11 +2614,21 @@ async def test_upload_workouts_single(app_with_workouts, mock_garmin_client):
     """Test upload_workouts with a single workout"""
     import json as json_module
 
-    mock_garmin_client.upload_workout.return_value = {"workoutId": 111, "workoutName": "Easy Run"}
+    mock_garmin_client.upload_workout.return_value = {
+        "workoutId": 111,
+        "workoutName": "Easy Run",
+    }
 
     result = await app_with_workouts.call_tool(
         "upload_workouts",
-        {"workouts": [{"workoutName": "Easy Run", "sportType": {"sportTypeId": 1, "sportTypeKey": "running"}}]}
+        {
+            "workouts": [
+                {
+                    "workoutName": "Easy Run",
+                    "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                }
+            ]
+        },
     )
 
     assert result is not None
@@ -2430,9 +2661,9 @@ async def test_upload_workouts_promotes_bounds_nested_inside_target_type(
         {"workouts": [workout_data]},
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["targetValueOne"] == 2.0833333
     assert called_step["targetValueTwo"] == 1.9607843
     assert "targetValueOne" not in called_step["targetType"]
@@ -2455,7 +2686,9 @@ async def test_upload_workouts_multiple(app_with_workouts, mock_garmin_client):
         {"workoutName": "Tempo Run"},
         {"workoutName": "Long Run"},
     ]
-    result = await app_with_workouts.call_tool("upload_workouts", {"workouts": workouts})
+    result = await app_with_workouts.call_tool(
+        "upload_workouts", {"workouts": workouts}
+    )
 
     assert result is not None
     result_data = json_module.loads(result[0][0].text)
@@ -2479,7 +2712,9 @@ async def test_upload_workouts_partial_failure(app_with_workouts, mock_garmin_cl
         {"workoutName": "Easy Run"},
         {"workoutName": "Bad Workout"},
     ]
-    result = await app_with_workouts.call_tool("upload_workouts", {"workouts": workouts})
+    result = await app_with_workouts.call_tool(
+        "upload_workouts", {"workouts": workouts}
+    )
 
     assert result is not None
     result_data = json_module.loads(result[0][0].text)
@@ -2504,26 +2739,47 @@ async def test_upload_workouts_reports_end_condition_validation_error(
         "workoutName": "Valid HR Workout",
     }
 
-    valid = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeId": 6, "conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }], name="Valid HR Workout")
-    invalid = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeId": 4, "conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }], name="Invalid HR Workout")
+    valid = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {
+                    "conditionTypeId": 6,
+                    "conditionTypeKey": "heart.rate",
+                },
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ],
+        name="Valid HR Workout",
+    )
+    invalid = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {
+                    "conditionTypeId": 4,
+                    "conditionTypeKey": "heart.rate",
+                },
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ],
+        name="Invalid HR Workout",
+    )
 
     result = await app_with_workouts.call_tool(
-        "upload_workouts",
-        {"workouts": [valid, invalid]}
+        "upload_workouts", {"workouts": [valid, invalid]}
     )
 
     assert result is not None
@@ -2534,21 +2790,34 @@ async def test_upload_workouts_reports_end_condition_validation_error(
     assert result_data["results"][0]["status"] == "success"
     assert result_data["results"][1]["status"] == "error"
     assert result_data["results"][1]["name"] == "Invalid HR Workout"
-    assert "conditionTypeKey 'heart.rate' requires conditionTypeId 6" in result_data["results"][1]["message"]
+    assert (
+        "conditionTypeKey 'heart.rate' requires conditionTypeId 6"
+        in result_data["results"][1]["message"]
+    )
     mock_garmin_client.upload_workout.assert_called_once_with(valid)
 
 
 @pytest.mark.asyncio
-async def test_upload_workouts_rejects_target_type_mismatch(app_with_workouts, mock_garmin_client):
+async def test_upload_workouts_rejects_target_type_mismatch(
+    app_with_workouts, mock_garmin_client
+):
     """Batch uploads reject malformed targetType blocks before calling Garmin."""
     import json as json_module
 
     good_workout = _running_workout_with_steps(
-        [_timed_interval_step({"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"})],
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"}
+            )
+        ],
         name="Good HR Range",
     )
     bad_workout = _running_workout_with_steps(
-        [_timed_interval_step({"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"})],
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+            )
+        ],
         name="Bad HR Target",
     )
     mock_garmin_client.upload_workout.return_value = {
@@ -2584,7 +2853,7 @@ async def test_schedule_workouts_single(app_with_workouts, mock_garmin_client):
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]}
+        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]},
     )
 
     assert result is not None
@@ -2616,8 +2885,7 @@ async def test_schedule_workouts_multiple(app_with_workouts, mock_garmin_client)
         {"workout_id": 333, "calendar_date": "2024-01-19"},
     ]
     result = await app_with_workouts.call_tool(
-        "schedule_workouts",
-        {"schedules": schedules}
+        "schedule_workouts", {"schedules": schedules}
     )
 
     assert result is not None
@@ -2639,7 +2907,8 @@ async def test_schedule_workouts_partial_failure(app_with_workouts, mock_garmin_
     ok_response.status_code = 200
     # garminconnect 0.3.2 raises for HTTP >= 400; it never returns a 404 Response.
     mock_garmin_client.client.post.side_effect = [
-        ok_response, GarminConnectConnectionError("API Error 404 - Workout not found")
+        ok_response,
+        GarminConnectConnectionError("API Error 404 - Workout not found"),
     ]
 
     schedules = [
@@ -2647,8 +2916,7 @@ async def test_schedule_workouts_partial_failure(app_with_workouts, mock_garmin_
         {"workout_id": 999, "calendar_date": "2024-01-17"},
     ]
     result = await app_with_workouts.call_tool(
-        "schedule_workouts",
-        {"schedules": schedules}
+        "schedule_workouts", {"schedules": schedules}
     )
 
     assert result is not None
@@ -2668,7 +2936,7 @@ async def test_schedule_workouts_missing_fields(app_with_workouts, mock_garmin_c
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456}]}  # missing calendar_date
+        {"schedules": [{"workout_id": 123456}]},  # missing calendar_date
     )
 
     assert result is not None
@@ -2682,13 +2950,15 @@ async def test_schedule_workouts_missing_fields(app_with_workouts, mock_garmin_c
 
 
 @pytest.mark.asyncio
-async def test_schedule_workouts_rejects_invalid_date(app_with_workouts, mock_garmin_client):
+async def test_schedule_workouts_rejects_invalid_date(
+    app_with_workouts, mock_garmin_client
+):
     """A malformed calendar_date is rejected up front, without calling the API."""
     import json as json_module
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456, "calendar_date": "not-a-date"}]}
+        {"schedules": [{"workout_id": 123456, "calendar_date": "not-a-date"}]},
     )
 
     assert result is not None
@@ -2708,12 +2978,16 @@ async def test_schedule_workouts_invalid_date_skips_inline_upload(
     """A bad date on an inline item is rejected before any upload is attempted."""
     import json as json_module
 
-    inline_data = _running_workout_with_steps([_timed_interval_step(
-        {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"}
-    )])
+    inline_data = _running_workout_with_steps(
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone"}
+            )
+        ]
+    )
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024/02/01"}]}
+        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024/02/01"}]},
     )
 
     assert result is not None
@@ -2726,13 +3000,14 @@ async def test_schedule_workouts_invalid_date_skips_inline_upload(
 
 
 @pytest.mark.asyncio
-async def test_schedule_workout_rejects_invalid_date(app_with_workouts, mock_garmin_client):
+async def test_schedule_workout_rejects_invalid_date(
+    app_with_workouts, mock_garmin_client
+):
     """The single-workout scheduler rejects a malformed date without an API call."""
     import json as json_module
 
     result = await app_with_workouts.call_tool(
-        "schedule_workout",
-        {"workout_id": 123456, "calendar_date": "01-15-2024"}
+        "schedule_workout", {"workout_id": 123456, "calendar_date": "01-15-2024"}
     )
 
     assert result is not None
@@ -2753,7 +3028,7 @@ async def test_schedule_workouts_exception(app_with_workouts, mock_garmin_client
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]}
+        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]},
     )
 
     assert result is not None
@@ -2790,7 +3065,7 @@ async def test_schedule_workouts_idempotent(app_with_workouts, mock_garmin_clien
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]}
+        {"schedules": [{"workout_id": 123456, "calendar_date": "2024-01-15"}]},
     )
 
     assert result is not None
@@ -2821,7 +3096,7 @@ async def test_schedule_workouts_string_workout_id_is_idempotent(
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": "123456", "calendar_date": "2024-01-15"}]}
+        {"schedules": [{"workout_id": "123456", "calendar_date": "2024-01-15"}]},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -2849,8 +3124,7 @@ async def test_schedule_workouts_non_string_date_keeps_earlier_results(
         {"workout_id": 222, "calendar_date": 20240117},
     ]
     result = await app_with_workouts.call_tool(
-        "schedule_workouts",
-        {"schedules": schedules}
+        "schedule_workouts", {"schedules": schedules}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -2879,7 +3153,7 @@ async def test_schedule_workouts_rejects_nonexistent_or_padded_date(
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_id": 123456, "calendar_date": calendar_date}]}
+        {"schedules": [{"workout_id": 123456, "calendar_date": calendar_date}]},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -2901,10 +3175,13 @@ async def test_schedule_workouts_inline_upload(app_with_workouts, mock_garmin_cl
     schedule_response.status_code = 200
     mock_garmin_client.client.post.return_value = schedule_response
 
-    inline_data = {"workoutName": "Easy Run", "sportType": {"sportTypeId": 1, "sportTypeKey": "running"}}
+    inline_data = {
+        "workoutName": "Easy Run",
+        "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+    }
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]}
+        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]},
     )
 
     assert result is not None
@@ -2945,16 +3222,18 @@ async def test_schedule_workouts_inline_promotes_nested_target_bounds(
     await app_with_workouts.call_tool(
         "schedule_workouts",
         {
-            "schedules": [{
-                "workout_data": inline_data,
-                "calendar_date": "2024-02-01",
-            }]
+            "schedules": [
+                {
+                    "workout_data": inline_data,
+                    "calendar_date": "2024-02-01",
+                }
+            ]
         },
     )
 
-    called_step = mock_garmin_client.upload_workout.call_args[0][0][
-        "workoutSegments"
-    ][0]["workoutSteps"][0]
+    called_step = mock_garmin_client.upload_workout.call_args[0][0]["workoutSegments"][
+        0
+    ]["workoutSteps"][0]
     assert called_step["targetValueOne"] == 2.0833333
     assert called_step["targetValueTwo"] == 1.9607843
     assert "targetValueOne" not in called_step["targetType"]
@@ -2968,18 +3247,29 @@ async def test_schedule_workouts_inline_upload_rejects_end_condition_mismatch(
     """Inline workout_data follows the same validation as upload_workout."""
     import json as json_module
 
-    inline_data = _running_workout_with_steps([{
-        "type": "ExecutableStepDTO",
-        "stepOrder": 1,
-        "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
-        "endCondition": {"conditionTypeId": 4, "conditionTypeKey": "heart.rate"},
-        "endConditionValue": 145.0,
-        "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-    }], name="Invalid Inline HR Workout")
+    inline_data = _running_workout_with_steps(
+        [
+            {
+                "type": "ExecutableStepDTO",
+                "stepOrder": 1,
+                "stepType": {"stepTypeId": 4, "stepTypeKey": "recovery"},
+                "endCondition": {
+                    "conditionTypeId": 4,
+                    "conditionTypeKey": "heart.rate",
+                },
+                "endConditionValue": 145.0,
+                "targetType": {
+                    "workoutTargetTypeId": 1,
+                    "workoutTargetTypeKey": "no.target",
+                },
+            }
+        ],
+        name="Invalid Inline HR Workout",
+    )
 
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]}
+        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]},
     )
 
     assert result is not None
@@ -2988,18 +3278,27 @@ async def test_schedule_workouts_inline_upload_rejects_end_condition_mismatch(
     assert result_data["succeeded"] == 0
     assert result_data["failed"] == 1
     assert result_data["results"][0]["status"] == "error"
-    assert "conditionTypeKey 'heart.rate' requires conditionTypeId 6" in result_data["results"][0]["message"]
+    assert (
+        "conditionTypeKey 'heart.rate' requires conditionTypeId 6"
+        in result_data["results"][0]["message"]
+    )
     mock_garmin_client.upload_workout.assert_not_called()
     mock_garmin_client.client.post.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_schedule_workouts_rejects_inline_target_type_mismatch(app_with_workouts, mock_garmin_client):
+async def test_schedule_workouts_rejects_inline_target_type_mismatch(
+    app_with_workouts, mock_garmin_client
+):
     """Inline workout_data uses the same targetType validation as upload_workout."""
     import json as json_module
 
     inline_data = _running_workout_with_steps(
-        [_timed_interval_step({"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"})],
+        [
+            _timed_interval_step(
+                {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "heart.rate"}
+            )
+        ],
         name="Bad Inline HR Target",
     )
 
@@ -3019,7 +3318,9 @@ async def test_schedule_workouts_rejects_inline_target_type_mismatch(app_with_wo
 
 
 @pytest.mark.asyncio
-async def test_schedule_workouts_mixed_inline_and_id(app_with_workouts, mock_garmin_client):
+async def test_schedule_workouts_mixed_inline_and_id(
+    app_with_workouts, mock_garmin_client
+):
     """Test schedule_workouts mixing inline workout_data and existing workout_id"""
     import json as json_module
     from unittest.mock import MagicMock
@@ -3031,12 +3332,17 @@ async def test_schedule_workouts_mixed_inline_and_id(app_with_workouts, mock_gar
     schedule_response.status_code = 200
     mock_garmin_client.client.post.return_value = schedule_response
 
-    inline_data = {"workoutName": "Tempo Run", "sportType": {"sportTypeId": 1, "sportTypeKey": "running"}}
+    inline_data = {
+        "workoutName": "Tempo Run",
+        "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+    }
     schedules = [
         {"workout_id": 111, "calendar_date": "2024-02-05"},
         {"workout_data": inline_data, "calendar_date": "2024-02-07"},
     ]
-    result = await app_with_workouts.call_tool("schedule_workouts", {"schedules": schedules})
+    result = await app_with_workouts.call_tool(
+        "schedule_workouts", {"schedules": schedules}
+    )
 
     assert result is not None
     result_data = json_module.loads(result[0][0].text)
@@ -3048,13 +3354,14 @@ async def test_schedule_workouts_mixed_inline_and_id(app_with_workouts, mock_gar
 
 
 @pytest.mark.asyncio
-async def test_schedule_workouts_missing_both_id_and_data(app_with_workouts, mock_garmin_client):
+async def test_schedule_workouts_missing_both_id_and_data(
+    app_with_workouts, mock_garmin_client
+):
     """Test schedule_workouts fails when neither workout_id nor workout_data is provided"""
     import json as json_module
 
     result = await app_with_workouts.call_tool(
-        "schedule_workouts",
-        {"schedules": [{"calendar_date": "2024-02-01"}]}
+        "schedule_workouts", {"schedules": [{"calendar_date": "2024-02-01"}]}
     )
 
     assert result is not None
@@ -3062,12 +3369,17 @@ async def test_schedule_workouts_missing_both_id_and_data(app_with_workouts, moc
     assert result_data["total"] == 1
     assert result_data["succeeded"] == 0
     assert result_data["failed"] == 1
-    assert "workout_id" in result_data["results"][0]["message"] or "workout_data" in result_data["results"][0]["message"]
+    assert (
+        "workout_id" in result_data["results"][0]["message"]
+        or "workout_data" in result_data["results"][0]["message"]
+    )
     mock_garmin_client.client.post.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_schedule_workouts_inline_upload_no_id_returned(app_with_workouts, mock_garmin_client):
+async def test_schedule_workouts_inline_upload_no_id_returned(
+    app_with_workouts, mock_garmin_client
+):
     """Test schedule_workouts fails gracefully when upload returns no workout_id"""
     import json as json_module
 
@@ -3076,7 +3388,7 @@ async def test_schedule_workouts_inline_upload_no_id_returned(app_with_workouts,
     inline_data = {"workoutName": "Bad Response"}
     result = await app_with_workouts.call_tool(
         "schedule_workouts",
-        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]}
+        {"schedules": [{"workout_data": inline_data, "calendar_date": "2024-02-01"}]},
     )
 
     assert result is not None
@@ -3241,7 +3553,10 @@ def test_fix_repeat_group_adds_missing_end_condition_in_nested_group():
         "workoutSteps": [inner],
     }
     _fix_repeat_group_step(outer)
-    assert inner["endCondition"] == {"conditionTypeId": 7, "conditionTypeKey": "iterations"}
+    assert inner["endCondition"] == {
+        "conditionTypeId": 7,
+        "conditionTypeKey": "iterations",
+    }
     assert inner["endConditionValue"] == 2
 
 
@@ -3301,8 +3616,7 @@ async def test_unschedule_workout_success(app_with_workouts, mock_garmin_client)
 
     scheduled_workout_id = 1677275789
     result = await app_with_workouts.call_tool(
-        "unschedule_workout",
-        {"scheduled_workout_id": scheduled_workout_id}
+        "unschedule_workout", {"scheduled_workout_id": scheduled_workout_id}
     )
 
     assert result is not None
@@ -3321,8 +3635,7 @@ async def test_unschedule_workout_error(app_with_workouts, mock_garmin_client):
     mock_garmin_client.unschedule_workout.side_effect = Exception("Network error")
 
     result = await app_with_workouts.call_tool(
-        "unschedule_workout",
-        {"scheduled_workout_id": 999}
+        "unschedule_workout", {"scheduled_workout_id": 999}
     )
 
     assert result is not None
@@ -3356,7 +3669,7 @@ async def test_reschedule_workout_success(app_with_workouts, mock_garmin_client)
 
     result = await app_with_workouts.call_tool(
         "reschedule_workout",
-        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-01-17"}
+        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-01-17"},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -3383,7 +3696,7 @@ async def test_reschedule_workout_invalid_date(app_with_workouts, mock_garmin_cl
 
     result = await app_with_workouts.call_tool(
         "reschedule_workout",
-        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-02-30"}
+        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-02-30"},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -3401,7 +3714,7 @@ async def test_reschedule_workout_not_found(app_with_workouts, mock_garmin_clien
 
     result = await app_with_workouts.call_tool(
         "reschedule_workout",
-        {"scheduled_workout_id": 999, "calendar_date": "2024-01-17"}
+        {"scheduled_workout_id": 999, "calendar_date": "2024-01-17"},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -3420,7 +3733,7 @@ async def test_reschedule_workout_error(app_with_workouts, mock_garmin_client):
 
     result = await app_with_workouts.call_tool(
         "reschedule_workout",
-        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-01-17"}
+        {"scheduled_workout_id": 1677275789, "calendar_date": "2024-01-17"},
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -3437,8 +3750,7 @@ async def test_unschedule_workouts_multiple(app_with_workouts, mock_garmin_clien
     mock_garmin_client.unschedule_workout.return_value = {}
 
     result = await app_with_workouts.call_tool(
-        "unschedule_workouts",
-        {"scheduled_workout_ids": [111, 222, 333]}
+        "unschedule_workouts", {"scheduled_workout_ids": [111, 222, 333]}
     )
 
     assert result is not None
@@ -3450,7 +3762,9 @@ async def test_unschedule_workouts_multiple(app_with_workouts, mock_garmin_clien
 
 
 @pytest.mark.asyncio
-async def test_unschedule_workouts_partial_failure(app_with_workouts, mock_garmin_client):
+async def test_unschedule_workouts_partial_failure(
+    app_with_workouts, mock_garmin_client
+):
     """Test unschedule_workouts batch tool when some calls fail"""
     import json as json_module
 
@@ -3460,8 +3774,7 @@ async def test_unschedule_workouts_partial_failure(app_with_workouts, mock_garmi
     ]
 
     result = await app_with_workouts.call_tool(
-        "unschedule_workouts",
-        {"scheduled_workout_ids": [111, 999]}
+        "unschedule_workouts", {"scheduled_workout_ids": [111, 999]}
     )
 
     assert result is not None
@@ -3475,7 +3788,9 @@ async def test_unschedule_workouts_partial_failure(app_with_workouts, mock_garmi
 
 
 @pytest.mark.asyncio
-async def test_get_scheduled_workouts_exposes_scheduled_id(app_with_workouts, mock_garmin_client):
+async def test_get_scheduled_workouts_exposes_scheduled_id(
+    app_with_workouts, mock_garmin_client
+):
     """get_scheduled_workouts surfaces the calendar-entry id for unscheduling"""
     import json as json_module
 
@@ -3497,8 +3812,7 @@ async def test_get_scheduled_workouts_exposes_scheduled_id(app_with_workouts, mo
     mock_garmin_client.query_garmin_graphql.return_value = graphql_response
 
     result = await app_with_workouts.call_tool(
-        "get_scheduled_workouts",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_scheduled_workouts", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     result_data = json_module.loads(result[0][0].text)
@@ -3508,7 +3822,9 @@ async def test_get_scheduled_workouts_exposes_scheduled_id(app_with_workouts, mo
 
 
 @pytest.mark.asyncio
-async def test_get_scheduled_workouts_handles_null_graphql_data(app_with_workouts, mock_garmin_client):
+async def test_get_scheduled_workouts_handles_null_graphql_data(
+    app_with_workouts, mock_garmin_client
+):
     """A GraphQL error response ({"data": null}) must not crash the tool.
 
     "data" is present but null, so it passes the `"data" not in result`

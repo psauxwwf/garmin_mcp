@@ -6,7 +6,7 @@ import json
 import zipfile
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import activity_analysis, activity_timeline
 from tests.fixtures.synthetic_fit import activity_fit

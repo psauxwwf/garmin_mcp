@@ -229,7 +229,7 @@ def get_token_info(token_path: str = None, is_cn: bool = False) -> dict:
         "expanded_path": token_path,
         "exists": exists,
         "valid": is_valid,
-        "error": error_msg
+        "error": error_msg,
     }
 
 
@@ -305,7 +305,9 @@ def inspect_token_store(token_path: str = None) -> dict:
 
 def _looks_like_rejection(message: str) -> bool:
     lowered = message.lower()
-    return any(marker in lowered for marker in ("401", "403", "unauthorized", "forbidden"))
+    return any(
+        marker in lowered for marker in ("401", "403", "unauthorized", "forbidden")
+    )
 
 
 _NETWORK_ERRORS = (
@@ -378,12 +380,12 @@ def describe_token_failure(token_path: str, error: BaseException) -> str:
             f"{info['token_file']} could not be loaded: {info['token_file_error']}. "
             "Run garmin-mcp-auth --force-reauth."
         )
-    if isinstance(error, GarminConnectConnectionError) and not _looks_like_rejection(detail):
-        return f"Could not reach Garmin Connect to check the tokens in {where}: {detail}"
     cause = _unreachable_cause(error)
     if cause is not None:
         cause_text = str(cause).strip()
-        cause_detail = cause_text.splitlines()[0][:200] if cause_text else cause.__class__.__name__
+        cause_detail = (
+            cause_text.splitlines()[0][:200] if cause_text else cause.__class__.__name__
+        )
         return (
             f"Could not reach Garmin Connect to check the tokens in {where}: "
             f"{detail} ({cause_detail})"

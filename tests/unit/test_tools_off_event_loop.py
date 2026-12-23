@@ -10,14 +10,14 @@ import threading
 from typing import Optional
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 from garmin_mcp import _ToolFilter
 
 
 @pytest.fixture
 def app():
-    return _ToolFilter(FastMCP("off-loop-test"), set(), set())
+    return _ToolFilter(MCPServer("off-loop-test"), set(), set())
 
 
 async def test_blocking_tool_does_not_stall_other_tools(app):
@@ -46,7 +46,7 @@ async def test_blocking_tool_does_not_stall_other_tools(app):
         timeout=10,
     )
 
-    assert [block[0].text for block in results] == ["slow", "fast"]
+    assert [result.content[0].text for result in results] == ["slow", "fast"]
     # Both bodies run on worker threads, so which one *starts* first is up to
     # the scheduler. What must hold: fast_tool ran at all, and slow_tool only
     # finished after it (the event is the only thing that releases it).
@@ -64,11 +64,11 @@ async def test_tool_keeps_signature_docstring_and_return_value(app):
     (tool,) = await app.list_tools()
     assert tool.name == "echo_tool"
     assert tool.description == "Echo the arguments back."
-    assert set(tool.inputSchema["properties"]) == {"activity_id", "label"}
-    assert tool.inputSchema["required"] == ["activity_id"]
+    assert set(tool.input_schema["properties"]) == {"activity_id", "label"}
+    assert tool.input_schema["required"] == ["activity_id"]
 
     result = await app.call_tool("echo_tool", {"activity_id": 7, "label": "x"})
-    assert result[0].text == "7:x"
+    assert result.content[0].text == "7:x"
 
 
 async def test_tool_runs_on_a_worker_thread(app):
@@ -92,8 +92,9 @@ async def test_tool_exceptions_still_surface(app):
         """Raise like a tool without its own try/except."""
         raise RuntimeError("boom")
 
-    with pytest.raises(Exception, match="boom"):
+    with pytest.raises(Exception, match="Error executing tool") as exc:
         await app.call_tool("failing_tool", {})
+    assert "boom" in str(exc.value.__cause__)
 
 
 def test_decorated_function_is_returned_unchanged(app):

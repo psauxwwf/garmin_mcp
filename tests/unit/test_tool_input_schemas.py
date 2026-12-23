@@ -3,9 +3,9 @@
 import asyncio
 from unittest.mock import Mock
 
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
-from scripts.generate_dxt_tools import MODULES
+from tests.mcp_helpers import MODULES
 
 
 def _accepts_null(schema):
@@ -29,8 +29,12 @@ def test_parameters_defaulting_to_none_accept_null():
 
     rejects_null = []
     for tool in asyncio.run(app.list_tools()):
-        for name, prop in tool.inputSchema.get("properties", {}).items():
-            if "default" in prop and prop["default"] is None and not _accepts_null(prop):
+        for name, prop in tool.input_schema.get("properties", {}).items():
+            if (
+                "default" in prop
+                and prop["default"] is None
+                and not _accepts_null(prop)
+            ):
                 rejects_null.append(f"{tool.name}.{name}")
 
     assert rejects_null == []

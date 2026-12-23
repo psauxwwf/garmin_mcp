@@ -4,7 +4,7 @@ import copy
 import json
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import workout_builders, workouts
 from garmin_mcp.workout_analysis import analyze_workout
@@ -271,9 +271,9 @@ async def test_preview_effect_and_profile_contract(preview_app):
     assert "preview_cycling_workout" in tool_profiles.WORKOUTS_TOOLS
     assert "preview_cycling_workout" not in tool_profiles.MINIMAL_TOOLS
     effect = tool_annotations.annotations_for("preview_cycling_workout")
-    assert effect.readOnlyHint is True
-    assert effect.destructiveHint is False
-    assert effect.openWorldHint is False
+    assert effect.read_only_hint is True
+    assert effect.destructive_hint is False
+    assert effect.open_world_hint is False
 
 
 @pytest.mark.asyncio

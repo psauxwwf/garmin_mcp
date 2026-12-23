@@ -1,11 +1,12 @@
 """
 Integration tests for high-level workout builder tools (workout_builders.py).
 """
+
 import json
 
 import pytest
 from garminconnect import GarminConnectConnectionError
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 from unittest.mock import MagicMock
 
 from garmin_mcp import workouts, workout_builders
@@ -32,26 +33,49 @@ def app_with_builders(mock_garmin_client):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("tool_name,arguments,field", [
-    ("create_run_workout", {"run_seconds": 0}, "run_seconds"),
-    ("create_run_workout", {"run_seconds": -1}, "run_seconds"),
-    ("create_run_workout", {"warmup_min": -1}, "warmup_min"),
-    ("create_run_workout", {"cooldown_min": -1}, "cooldown_min"),
-    ("create_run_interval_workout", {"warmup_min": -1}, "warmup_min"),
-    ("create_run_interval_workout", {"cooldown_min": -1}, "cooldown_min"),
-    ("create_walk_run_workout", {"run_seconds": 0}, "run_seconds"),
-    ("create_walk_run_workout", {"walk_seconds": 0}, "walk_seconds"),
-    ("create_walk_run_workout", {"repeats": 0}, "repeats"),
-    ("create_walk_run_workout", {"warmup_min": -1}, "warmup_min"),
-    ("create_walk_run_workout", {"cooldown_min": -1}, "cooldown_min"),
-    ("create_z2_walk_workout", {"duration_min": 0}, "duration_min"),
-    ("create_z2_walk_workout", {"duration_min": -1}, "duration_min"),
-    ("create_strength_workout", {"exercises": [{"name": "Squat", "sets": 0}]}, "sets"),
-    ("create_strength_workout", {"exercises": [{"name": "Squat", "sets": -1}]}, "sets"),
-    ("create_strength_workout", {"exercises": [{"name": "Squat", "reps": 0}]}, "reps"),
-    ("create_strength_workout", {"exercises": [{"name": "Squat", "reps": -1}]}, "reps"),
-    ("create_strength_workout", {"exercises": [{"name": "Squat", "rest_seconds": -1}]}, "rest_seconds"),
-])
+@pytest.mark.parametrize(
+    "tool_name,arguments,field",
+    [
+        ("create_run_workout", {"run_seconds": 0}, "run_seconds"),
+        ("create_run_workout", {"run_seconds": -1}, "run_seconds"),
+        ("create_run_workout", {"warmup_min": -1}, "warmup_min"),
+        ("create_run_workout", {"cooldown_min": -1}, "cooldown_min"),
+        ("create_run_interval_workout", {"warmup_min": -1}, "warmup_min"),
+        ("create_run_interval_workout", {"cooldown_min": -1}, "cooldown_min"),
+        ("create_walk_run_workout", {"run_seconds": 0}, "run_seconds"),
+        ("create_walk_run_workout", {"walk_seconds": 0}, "walk_seconds"),
+        ("create_walk_run_workout", {"repeats": 0}, "repeats"),
+        ("create_walk_run_workout", {"warmup_min": -1}, "warmup_min"),
+        ("create_walk_run_workout", {"cooldown_min": -1}, "cooldown_min"),
+        ("create_z2_walk_workout", {"duration_min": 0}, "duration_min"),
+        ("create_z2_walk_workout", {"duration_min": -1}, "duration_min"),
+        (
+            "create_strength_workout",
+            {"exercises": [{"name": "Squat", "sets": 0}]},
+            "sets",
+        ),
+        (
+            "create_strength_workout",
+            {"exercises": [{"name": "Squat", "sets": -1}]},
+            "sets",
+        ),
+        (
+            "create_strength_workout",
+            {"exercises": [{"name": "Squat", "reps": 0}]},
+            "reps",
+        ),
+        (
+            "create_strength_workout",
+            {"exercises": [{"name": "Squat", "reps": -1}]},
+            "reps",
+        ),
+        (
+            "create_strength_workout",
+            {"exercises": [{"name": "Squat", "rest_seconds": -1}]},
+            "rest_seconds",
+        ),
+    ],
+)
 async def test_builders_reject_invalid_counts_and_durations_before_upload(
     app_with_builders, mock_garmin_client, tool_name, arguments, field
 ):
@@ -59,12 +83,18 @@ async def test_builders_reject_invalid_counts_and_durations_before_upload(
     defaults = {
         "create_run_workout": {"run_seconds": 300, "warmup_min": 5, "cooldown_min": 5},
         "create_run_interval_workout": {
-            "repeats": 3, "rep_seconds": 60, "recovery_seconds": 60,
-            "warmup_min": 5, "cooldown_min": 5,
+            "repeats": 3,
+            "rep_seconds": 60,
+            "recovery_seconds": 60,
+            "warmup_min": 5,
+            "cooldown_min": 5,
         },
         "create_walk_run_workout": {
-            "run_seconds": 60, "walk_seconds": 60, "repeats": 3,
-            "warmup_min": 5, "cooldown_min": 5,
+            "run_seconds": 60,
+            "walk_seconds": 60,
+            "repeats": 3,
+            "warmup_min": 5,
+            "cooldown_min": 5,
         },
         "create_z2_walk_workout": {"duration_min": 30, "hr_min": 110, "hr_max": 130},
         "create_strength_workout": {"exercises": [{"name": "Squat", "reps": 5}]},
@@ -90,7 +120,10 @@ def _flatten_steps(steps):
 
 _FRAMED_BUILDER_ARGS = [
     ("create_run_workout", {"run_seconds": 1800}),
-    ("create_run_interval_workout", {"repeats": 3, "rep_seconds": 60, "recovery_seconds": 60}),
+    (
+        "create_run_interval_workout",
+        {"repeats": 3, "rep_seconds": 60, "recovery_seconds": 60},
+    ),
     ("create_walk_run_workout", {"run_seconds": 60, "walk_seconds": 60, "repeats": 3}),
 ]
 
@@ -99,12 +132,23 @@ _FRAMED_BUILDER_ARGS = [
 @pytest.mark.parametrize("tool_name,arguments", _FRAMED_BUILDER_ARGS)
 @pytest.mark.parametrize("warmup_min,cooldown_min", [(0, 0), (0, 8), (10, 0)])
 async def test_zero_warmup_or_cooldown_omits_that_step(
-    app_with_builders, mock_garmin_client, tool_name, arguments, warmup_min, cooldown_min
+    app_with_builders,
+    mock_garmin_client,
+    tool_name,
+    arguments,
+    warmup_min,
+    cooldown_min,
 ):
     mock_garmin_client.upload_workout.return_value = {"workoutId": 1}
-    await app_with_builders.call_tool(tool_name, {
-        "name": "Easy", "warmup_min": warmup_min, "cooldown_min": cooldown_min, **arguments,
-    })
+    await app_with_builders.call_tool(
+        tool_name,
+        {
+            "name": "Easy",
+            "warmup_min": warmup_min,
+            "cooldown_min": cooldown_min,
+            **arguments,
+        },
+    )
 
     payload = mock_garmin_client.upload_workout.call_args[0][0]
     top = payload["workoutSegments"][0]["workoutSteps"]
@@ -156,17 +200,31 @@ def test_build_run_interval_json_keeps_default_numbering_with_warmup():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bounds", [
-    {"recovery_hr_min": 120}, {"recovery_hr_max": 140},
-    {"recovery_hr_min": 140, "recovery_hr_max": 120},
-    {"recovery_hr_min": 120, "recovery_hr_max": 140},
-])
-async def test_zero_recovery_rejects_unused_hr_bounds(app_with_builders, mock_garmin_client, bounds):
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        {"recovery_hr_min": 120},
+        {"recovery_hr_max": 140},
+        {"recovery_hr_min": 140, "recovery_hr_max": 120},
+        {"recovery_hr_min": 120, "recovery_hr_max": 140},
+    ],
+)
+async def test_zero_recovery_rejects_unused_hr_bounds(
+    app_with_builders, mock_garmin_client, bounds
+):
     mock_garmin_client.upload_workout.return_value = {"workoutId": 123}
-    result = await app_with_builders.call_tool("create_run_interval_workout", {
-        "name": "Strides", "repeats": 6, "rep_seconds": 20,
-        "recovery_seconds": 0, "warmup_min": 10, "cooldown_min": 5, **bounds,
-    })
+    result = await app_with_builders.call_tool(
+        "create_run_interval_workout",
+        {
+            "name": "Strides",
+            "repeats": 6,
+            "rep_seconds": 20,
+            "recovery_seconds": 0,
+            "warmup_min": 10,
+            "cooldown_min": 5,
+            **bounds,
+        },
+    )
 
     assert "Error creating run interval workout" in result[0][0].text
     assert "recovery_hr_" in result[0][0].text
@@ -181,10 +239,15 @@ async def test_schedule_week_invalid_id_names_field_and_continues(
     response = MagicMock(status_code=200)
     mock_garmin_client.client.post.return_value = response
 
-    result = await app_with_builders.call_tool("schedule_week", {"week": [
-        {"date": "2026-10-20", "workout_id": workout_id},
-        {"date": "2026-10-21", "workout_id": 123},
-    ]})
+    result = await app_with_builders.call_tool(
+        "schedule_week",
+        {
+            "week": [
+                {"date": "2026-10-20", "workout_id": workout_id},
+                {"date": "2026-10-21", "workout_id": 123},
+            ]
+        },
+    )
 
     entries = json.loads(result[0][0].text)["scheduled"]
     assert entries[0]["status"] == "failed"
@@ -195,28 +258,32 @@ async def test_schedule_week_invalid_id_names_field_and_continues(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("status_code", [201, 202, 204])
-async def test_schedule_week_accepts_success_statuses(app_with_builders, mock_garmin_client, status_code):
+async def test_schedule_week_accepts_success_statuses(
+    app_with_builders, mock_garmin_client, status_code
+):
     response = MagicMock(status_code=status_code)
     response.json.return_value = {}
     mock_garmin_client.client.post.return_value = response
 
-    result = await app_with_builders.call_tool("schedule_week", {
-        "week": [{"date": "2026-10-20", "workout_id": 123}]
-    })
+    result = await app_with_builders.call_tool(
+        "schedule_week", {"week": [{"date": "2026-10-20", "workout_id": 123}]}
+    )
 
     entry = json.loads(result[0][0].text)["scheduled"][0]
     assert entry["status"] == "scheduled"
 
 
 @pytest.mark.asyncio
-async def test_schedule_week_keeps_returned_calendar_entry_id(app_with_builders, mock_garmin_client):
+async def test_schedule_week_keeps_returned_calendar_entry_id(
+    app_with_builders, mock_garmin_client
+):
     response = MagicMock(status_code=200)
     response.json.return_value = {"workoutScheduleId": 456, "workoutId": 123}
     mock_garmin_client.client.post.return_value = response
 
-    result = await app_with_builders.call_tool("schedule_week", {
-        "week": [{"date": "2026-10-20", "workout_id": 123}]
-    })
+    result = await app_with_builders.call_tool(
+        "schedule_week", {"week": [{"date": "2026-10-20", "workout_id": 123}]}
+    )
 
     entry = json.loads(result[0][0].text)["scheduled"][0]
     assert entry["status"] == "scheduled"
@@ -224,14 +291,16 @@ async def test_schedule_week_keeps_returned_calendar_entry_id(app_with_builders,
 
 
 @pytest.mark.asyncio
-async def test_schedule_week_empty_success_body_still_succeeds(app_with_builders, mock_garmin_client):
+async def test_schedule_week_empty_success_body_still_succeeds(
+    app_with_builders, mock_garmin_client
+):
     response = MagicMock(status_code=200)
     response.json.side_effect = ValueError("No JSON body")
     mock_garmin_client.client.post.return_value = response
 
-    result = await app_with_builders.call_tool("schedule_week", {
-        "week": [{"date": "2026-10-20", "workout_id": 123}]
-    })
+    result = await app_with_builders.call_tool(
+        "schedule_week", {"week": [{"date": "2026-10-20", "workout_id": 123}]}
+    )
 
     entry = json.loads(result[0][0].text)["scheduled"][0]
     assert entry["status"] == "scheduled"
@@ -266,9 +335,7 @@ async def test_schedule_week_uses_client_post_not_garth(
 
 
 @pytest.mark.asyncio
-async def test_schedule_week_is_idempotent(
-    app_with_builders, mock_garmin_client
-):
+async def test_schedule_week_is_idempotent(app_with_builders, mock_garmin_client):
     """schedule_week skips the POST when the workout is already scheduled.
 
     Matches the idempotency behaviour of schedule_workout / schedule_workouts.
@@ -300,13 +367,12 @@ async def test_schedule_week_is_idempotent(
 
 
 @pytest.mark.asyncio
-async def test_schedule_week_partial_idempotency(
-    app_with_builders, mock_garmin_client
-):
+async def test_schedule_week_partial_idempotency(app_with_builders, mock_garmin_client):
     """Mixed week: some entries already scheduled, others new.
 
     Verifies the pre-check runs per-item, not once for the whole batch.
     """
+
     def graphql_side_effect(query):
         # Return existing schedule only for 2026-05-12
         if "2026-05-12" in query["query"]:
@@ -459,7 +525,9 @@ async def test_create_run_workout_success(app_with_builders, mock_garmin_client)
 
 
 @pytest.mark.asyncio
-async def test_create_run_workout_custom_hr_range(app_with_builders, mock_garmin_client):
+async def test_create_run_workout_custom_hr_range(
+    app_with_builders, mock_garmin_client
+):
     """hr_min/hr_max on the tool call produce a custom bpm-range target, not a zoneNumber."""
     mock_garmin_client.upload_workout.return_value = {
         "workoutId": 1111111111,
@@ -511,7 +579,9 @@ async def test_create_run_workout_exception(app_with_builders, mock_garmin_clien
 
 
 @pytest.mark.asyncio
-async def test_create_run_interval_workout_success(app_with_builders, mock_garmin_client):
+async def test_create_run_interval_workout_success(
+    app_with_builders, mock_garmin_client
+):
     """create_run_interval_workout uploads the workout and returns the workout_id."""
     mock_garmin_client.upload_workout.return_value = {
         "workoutId": 2222222222,
@@ -547,7 +617,9 @@ async def test_create_run_interval_workout_success(app_with_builders, mock_garmi
 
 
 @pytest.mark.asyncio
-async def test_create_run_interval_workout_exception(app_with_builders, mock_garmin_client):
+async def test_create_run_interval_workout_exception(
+    app_with_builders, mock_garmin_client
+):
     """create_run_interval_workout returns an error string when the API raises an exception."""
     mock_garmin_client.upload_workout.side_effect = Exception("Upload failed")
 

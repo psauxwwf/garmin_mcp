@@ -2,11 +2,11 @@
 
 import asyncio
 
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 import garmin_mcp
 from garmin_mcp import tool_annotations
-from scripts.generate_dxt_tools import MODULES
+from tests.mcp_helpers import MODULES
 
 
 def test_annotation_registry_is_exhaustive_and_disjoint():
@@ -21,23 +21,16 @@ def test_annotation_registry_is_exhaustive_and_disjoint():
 
     assert names  # Coverage is a registry invariant, not a frozen catalogue size.
     assert tool_annotations.ALL_ANNOTATED_TOOLS == names
-    assert not (
-        tool_annotations.READ_ONLY_TOOLS
-        & tool_annotations.ADDITIVE_TOOLS
-    )
-    assert not (
-        tool_annotations.READ_ONLY_TOOLS
-        & tool_annotations.DESTRUCTIVE_TOOLS
-    )
-    assert not (
-        tool_annotations.ADDITIVE_TOOLS
-        & tool_annotations.DESTRUCTIVE_TOOLS
-    )
+    assert not (tool_annotations.READ_ONLY_TOOLS & tool_annotations.ADDITIVE_TOOLS)
+    assert not (tool_annotations.READ_ONLY_TOOLS & tool_annotations.DESTRUCTIVE_TOOLS)
+    assert not (tool_annotations.ADDITIVE_TOOLS & tool_annotations.DESTRUCTIVE_TOOLS)
     assert proxy.unannotated_tool_names() == []
 
 
 def test_annotations_use_conservative_open_world_defaults():
-    assert tool_annotations.annotations_for("get_activities").model_dump() == {
+    assert tool_annotations.annotations_for("get_activities").model_dump(
+        by_alias=True
+    ) == {
         "title": None,
         "readOnlyHint": True,
         "destructiveHint": False,
@@ -45,6 +38,6 @@ def test_annotations_use_conservative_open_world_defaults():
         "openWorldHint": True,
     }
     assert (
-        tool_annotations.annotations_for("set_fit_download_dir").openWorldHint
+        tool_annotations.annotations_for("set_fit_download_dir").open_world_hint
         is False
     )

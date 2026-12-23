@@ -36,11 +36,15 @@ def _write_tokens(store):
     )
 
 
-def test_missing_directory_names_the_resolved_path(non_interactive, monkeypatch, tmp_path, capsys):
+def test_missing_directory_names_the_resolved_path(
+    non_interactive, monkeypatch, tmp_path, capsys
+):
     token_dir = tmp_path / "never-written"
 
     result = _init_api_with_failure(
-        monkeypatch, token_dir, GarminConnectAuthenticationError("Username and password are required")
+        monkeypatch,
+        token_dir,
+        GarminConnectAuthenticationError("Username and password are required"),
     )
 
     err = capsys.readouterr().err
@@ -51,12 +55,16 @@ def test_missing_directory_names_the_resolved_path(non_interactive, monkeypatch,
     assert "OAuth tokens not found" not in err
 
 
-def test_rejected_tokens_are_not_reported_as_missing(non_interactive, monkeypatch, tmp_path, capsys):
+def test_rejected_tokens_are_not_reported_as_missing(
+    non_interactive, monkeypatch, tmp_path, capsys
+):
     token_dir = tmp_path / "tokens"
     _write_tokens(token_dir)
 
     result = _init_api_with_failure(
-        monkeypatch, token_dir, GarminConnectAuthenticationError("Failed to retrieve social profile")
+        monkeypatch,
+        token_dir,
+        GarminConnectAuthenticationError("Failed to retrieve social profile"),
     )
 
     err = capsys.readouterr().err
@@ -72,7 +80,9 @@ def test_corrupt_token_file_is_named(non_interactive, monkeypatch, tmp_path, cap
     (token_dir / "garmin_tokens.json").write_text("not json")
 
     result = _init_api_with_failure(
-        monkeypatch, token_dir, GarminConnectAuthenticationError("Username and password are required")
+        monkeypatch,
+        token_dir,
+        GarminConnectAuthenticationError("Username and password are required"),
     )
 
     err = capsys.readouterr().err
@@ -80,7 +90,9 @@ def test_corrupt_token_file_is_named(non_interactive, monkeypatch, tmp_path, cap
     assert f"{token_dir / 'garmin_tokens.json'} could not be loaded" in err
 
 
-def test_network_failure_is_not_blamed_on_tokens(non_interactive, monkeypatch, tmp_path, capsys):
+def test_network_failure_is_not_blamed_on_tokens(
+    non_interactive, monkeypatch, tmp_path, capsys
+):
     token_dir = tmp_path / "tokens"
     _write_tokens(token_dir)
 
@@ -94,13 +106,17 @@ def test_network_failure_is_not_blamed_on_tokens(non_interactive, monkeypatch, t
     assert "Garmin rejected them" not in err
 
 
-def test_interactive_fallback_explains_before_password_login(monkeypatch, tmp_path, capsys):
+def test_interactive_fallback_explains_before_password_login(
+    monkeypatch, tmp_path, capsys
+):
     """With credentials, the explanation still prints before the password login."""
     monkeypatch.setattr(garmin_mcp, "is_interactive_terminal", lambda: True)
     token_dir = tmp_path / "never-written"
     monkeypatch.setenv("GARMINTOKENS", str(token_dir))
     monkeypatch.setattr(garmin_mcp, "tokenstore", str(token_dir), raising=False)
-    monkeypatch.setattr(garmin_mcp, "tokenstore_base64", str(tmp_path / "b64"), raising=False)
+    monkeypatch.setattr(
+        garmin_mcp, "tokenstore_base64", str(tmp_path / "b64"), raising=False
+    )
     monkeypatch.setenv("GARMINTOKENS_BASE64", str(tmp_path / "b64"))
 
     with patch("garmin_mcp.Garmin") as mock_garmin:
@@ -108,7 +124,9 @@ def test_interactive_fallback_explains_before_password_login(monkeypatch, tmp_pa
             GarminConnectAuthenticationError("Username and password are required"),
             GarminConnectConnectionError("Connection refused"),
         ]
-        mock_garmin.return_value.client.login.side_effect = GarminConnectConnectionError("offline")
+        mock_garmin.return_value.client.login.side_effect = (
+            GarminConnectConnectionError("offline")
+        )
         result = garmin_mcp.init_api("me@example.com", "secret")
 
     err = capsys.readouterr().err
@@ -120,9 +138,8 @@ def test_interactive_fallback_explains_before_password_login(monkeypatch, tmp_pa
 def _real_library_login_error(token_dir, request_error):
     """Run garminconnect's real token login with every API request raising `request_error`.
 
-    garminconnect 0.3.2 wraps the failed profile fetch in
-    GarminConnectAuthenticationError("Failed to retrieve social profile") from
-    the underlying error, which is the shape init_api actually sees.
+    The library wraps the failed profile fetch while preserving the underlying
+    request error in the cause chain.
     """
     import garminconnect
     from garminconnect.client import Client
@@ -130,8 +147,13 @@ def _real_library_login_error(token_dir, request_error):
     def failing_request(self, method, path, **kwargs):
         raise request_error
 
-    with patch.object(Client, "_run_request", failing_request), patch("garminconnect.time.sleep"):
-        with pytest.raises(GarminConnectAuthenticationError) as excinfo:
+    with (
+        patch.object(Client, "_run_request", failing_request),
+        patch("garminconnect.api.base.time.sleep"),
+    ):
+        with pytest.raises(
+            (GarminConnectAuthenticationError, GarminConnectConnectionError)
+        ) as excinfo:
             garminconnect.Garmin().login(str(token_dir))
     return excinfo.value
 
@@ -153,7 +175,7 @@ def test_offline_token_login_is_not_blamed_on_tokens(
     token_dir = tmp_path / "tokens"
     _write_tokens(token_dir)
     error = _real_library_login_error(token_dir, request_error)
-    assert str(error) == "Failed to retrieve social profile"
+    assert "Failed to retrieve social profile" in str(error)
 
     result = _init_api_with_failure(monkeypatch, token_dir, error)
 

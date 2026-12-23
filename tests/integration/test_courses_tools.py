@@ -4,15 +4,20 @@ Integration tests for the courses module MCP tools.
 Covers get_courses, get_course_details, download_course_gpx, upload_course, and delete_course
 using FastMCP integration with a mocked Garmin client. No real Garmin account or network access is used.
 """
+
 import json
 import os
 import xml.etree.ElementTree as ET
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import courses
-from garmin_mcp.courses import _build_course_payload, _haversine, _resolve_gpx_output_path
+from garmin_mcp.courses import (
+    _build_course_payload,
+    _haversine,
+    _resolve_gpx_output_path,
+)
 
 
 @pytest.fixture
@@ -30,6 +35,7 @@ def _result_text(result):
 
 
 # --- get_courses ----------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_get_courses_curates_fields(app_with_courses, mock_garmin_client):
@@ -56,7 +62,9 @@ async def test_get_courses_curates_fields(app_with_courses, mock_garmin_client):
     assert course["name"] == "River Loop"
     assert course["distance_m"] == 10250.5
     assert course["activity"] == "running"
-    mock_garmin_client.client.connectapi.assert_called_once_with("/course-service/course")
+    mock_garmin_client.client.connectapi.assert_called_once_with(
+        "/course-service/course"
+    )
 
 
 @pytest.mark.asyncio
@@ -82,6 +90,7 @@ async def test_get_courses_error_is_caught(app_with_courses, mock_garmin_client)
 
 
 # --- get_course_details ---------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_get_course_details_success(app_with_courses, mock_garmin_client):
@@ -117,7 +126,9 @@ async def test_get_course_details_success(app_with_courses, mock_garmin_client):
     assert data["waypoints_count"] == 1
     assert data["waypoints"][0]["type"] == "WATER"
     assert data["geo_points_count"] == 2
-    mock_garmin_client.client.connectapi.assert_called_once_with("/course-service/course/777")
+    mock_garmin_client.client.connectapi.assert_called_once_with(
+        "/course-service/course/777"
+    )
 
 
 @pytest.mark.asyncio
@@ -200,6 +211,7 @@ async def test_get_course_details_error_is_caught(app_with_courses, mock_garmin_
 
 # --- download_course_gpx ---------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_download_course_gpx_expands_small_numbers_to_decimal(
     app_with_courses, mock_garmin_client, tmp_path
@@ -207,7 +219,9 @@ async def test_download_course_gpx_expands_small_numbers_to_decimal(
     """GPX 1.1 lat/lon/elevation are xsd:decimal, which excludes exponents."""
     mock_garmin_client.client.connectapi.return_value = {
         "courseName": "Near the equator and prime meridian",
-        "geoPoints": [{"latitude": 0.00005, "longitude": -0.00005, "elevation": 0.000001}],
+        "geoPoints": [
+            {"latitude": 0.00005, "longitude": -0.00005, "elevation": 0.000001}
+        ],
         "coursePoints": [{"lat": -0.00000001, "lon": 0.00000001}],
     }
     path = tmp_path / "small_numbers.gpx"
@@ -225,7 +239,9 @@ async def test_download_course_gpx_expands_small_numbers_to_decimal(
 
 
 @pytest.mark.asyncio
-async def test_download_course_gpx_success(app_with_courses, mock_garmin_client, tmp_path):
+async def test_download_course_gpx_success(
+    app_with_courses, mock_garmin_client, tmp_path
+):
     """download_course_gpx formats a valid GPX 1.1 file and writes to disk."""
     mock_garmin_client.client.connectapi.return_value = {
         "courseId": 888,
@@ -454,6 +470,7 @@ async def test_download_course_gpx_defaults_to_configured_download_dir(
 
 # --- upload_course --------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_upload_course_rejects_non_gpx(app_with_courses, mock_garmin_client):
     """Only .gpx files are accepted; nothing is uploaded otherwise."""
@@ -586,8 +603,11 @@ async def test_upload_course_posts_garmin_activity_type_id(
 
 # --- delete_course --------------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_delete_course_requires_confirmation(app_with_courses, mock_garmin_client):
+async def test_delete_course_requires_confirmation(
+    app_with_courses, mock_garmin_client
+):
     """delete_course returns a preview and deletes nothing unless confirm=true."""
     mock_garmin_client.client.connectapi.return_value = {
         "courseId": 555,
@@ -602,7 +622,9 @@ async def test_delete_course_requires_confirmation(app_with_courses, mock_garmin
     assert data["status"] == "needs_confirmation"
     assert data["course"]["name"] == "River Loop"
     assert data["course"]["distance_m"] == 10250.5
-    mock_garmin_client.client.connectapi.assert_called_once_with("/course-service/course/555")
+    mock_garmin_client.client.connectapi.assert_called_once_with(
+        "/course-service/course/555"
+    )
     mock_garmin_client.client.delete.assert_not_called()
 
 
@@ -641,6 +663,7 @@ async def test_delete_course_error_is_caught(app_with_courses, mock_garmin_clien
 
 
 # --- pure helpers ---------------------------------------------------------
+
 
 def test_build_course_payload_computes_distance_and_defaults():
     """Distances accumulate, missing elevation defaults to 0, bbox is derived."""

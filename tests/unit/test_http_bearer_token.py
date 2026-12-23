@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer as FastMCP
 from starlette.testclient import TestClient
 
 import garmin_mcp
@@ -14,8 +14,14 @@ TOKEN = "s3cret-token"
 
 @pytest.fixture
 def http_env(monkeypatch):
-    for name in ("GARMIN_MCP_HOST", "GARMIN_MCP_PORT", "GARMIN_MCP_HTTP_TOKEN",
-                 "GARMIN_MCP_STATELESS_HTTP", "GARMIN_ENABLED_TOOLS", "GARMIN_DISABLED_TOOLS"):
+    for name in (
+        "GARMIN_MCP_HOST",
+        "GARMIN_MCP_PORT",
+        "GARMIN_MCP_HTTP_TOKEN",
+        "GARMIN_MCP_STATELESS_HTTP",
+        "GARMIN_ENABLED_TOOLS",
+        "GARMIN_DISABLED_TOOLS",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(garmin_mcp, "init_api", lambda _email, _password: Mock())
     return monkeypatch
@@ -26,7 +32,11 @@ def _run_main_and_build(monkeypatch, transport):
     built = {}
 
     def capture_run(self, **_kwargs):
-        built["app"] = self.streamable_http_app() if transport == "streamable-http" else self.sse_app()
+        built["app"] = (
+            self.streamable_http_app()
+            if transport == "streamable-http"
+            else self.sse_app()
+        )
 
     monkeypatch.setenv("GARMIN_MCP_TRANSPORT", transport)
     monkeypatch.setattr(FastMCP, "run", capture_run)
@@ -40,9 +50,15 @@ def test_streamable_http_requires_the_token(http_env):
 
     with TestClient(app) as client:
         anonymous = client.post("/mcp", json={})
-        wrong_token = client.post("/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN}x"})
-        wrong_scheme = client.post("/mcp", json={}, headers={"Authorization": f"Basic {TOKEN}"})
-        with_token = client.post("/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN}"})
+        wrong_token = client.post(
+            "/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN}x"}
+        )
+        wrong_scheme = client.post(
+            "/mcp", json={}, headers={"Authorization": f"Basic {TOKEN}"}
+        )
+        with_token = client.post(
+            "/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN}"}
+        )
         probe = client.get("/healthz")
         ready = client.get("/readyz")
 
@@ -64,7 +80,9 @@ def test_sse_requires_the_token(http_env):
     with TestClient(app) as client:
         anonymous = client.get("/sse")
         messages = client.post("/messages/", json={})
-        with_token = client.post("/messages/", json={}, headers={"Authorization": f"Bearer {TOKEN}"})
+        with_token = client.post(
+            "/messages/", json={}, headers={"Authorization": f"Bearer {TOKEN}"}
+        )
         probe = client.get("/healthz")
 
     assert anonymous.status_code == 401
@@ -87,8 +105,12 @@ def test_bearer_scheme_is_case_insensitive_and_token_is_not(http_env):
     app = _run_main_and_build(http_env, "streamable-http")
 
     with TestClient(app) as client:
-        lower_scheme = client.post("/mcp", json={}, headers={"Authorization": f"bearer {TOKEN}"})
-        upper_token = client.post("/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN.upper()}"})
+        lower_scheme = client.post(
+            "/mcp", json={}, headers={"Authorization": f"bearer {TOKEN}"}
+        )
+        upper_token = client.post(
+            "/mcp", json={}, headers={"Authorization": f"Bearer {TOKEN.upper()}"}
+        )
 
     assert lower_scheme.status_code != 401
     assert upper_token.status_code == 401

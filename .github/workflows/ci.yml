@@ -12,7 +12,7 @@ jobs:
 
     strategy:
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13']
+        python-version: ['3.12', '3.13', '3.14']
 
     steps:
     - name: Checkout code
@@ -23,15 +23,18 @@ jobs:
       with:
         enable-cache: true
 
+    - name: Install Task
+      uses: go-task/setup-task@v2
+
     - name: Set up Python ${{ matrix.python-version }}
       run: uv python install ${{ matrix.python-version }}
 
     - name: Install dependencies
-      run: uv sync
+      run: task sync -- --python ${{ matrix.python-version }}
 
     - name: Run integration tests
       id: tests
-      run: uv run pytest tests/integration tests/unit -v --tb=short
+      run: task test -- -v --tb=short
       timeout-minutes: 5
 
     - name: Test summary

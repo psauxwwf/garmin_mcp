@@ -8,7 +8,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import workouts
 
@@ -33,16 +33,19 @@ async def _schedule(app, tool):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["schedule_workout", "schedule_workouts"])
-@pytest.mark.parametrize("payload", [
-    {"workoutScheduleId": 701, "workoutId": 42},
-    {"scheduledWorkoutId": 701},
-    {"scheduled_workout_id": "701"},
-    {"scheduleId": 701},
-    {"id": 701},
-    {"data": {"scheduledWorkoutId": 701}},
-    {"result": {"scheduleId": 701}},
-    [{"workoutScheduleId": 701}],
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"workoutScheduleId": 701, "workoutId": 42},
+        {"scheduledWorkoutId": 701},
+        {"scheduled_workout_id": "701"},
+        {"scheduleId": 701},
+        {"id": 701},
+        {"data": {"scheduledWorkoutId": 701}},
+        {"result": {"scheduleId": 701}},
+        [{"workoutScheduleId": 701}],
+    ],
+)
 async def test_schedule_preserves_calendar_id(
     scheduling_app, mock_garmin_client, tool, payload
 ):
@@ -62,12 +65,23 @@ async def test_schedule_preserves_calendar_id(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["schedule_workout", "schedule_workouts"])
-@pytest.mark.parametrize("payload", [
-    {}, None, [], "", {"workoutId": 42}, {"id": 42, "workoutId": 42},
-    {"data": {"workout": {"id": 42}}}, {"scheduledWorkoutId": None},
-    {"scheduledWorkoutId": True}, {"scheduledWorkoutId": {}},
-    {"scheduledWorkoutId": "  "}, {"scheduledWorkoutId": 1.5},
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        None,
+        [],
+        "",
+        {"workoutId": 42},
+        {"id": 42, "workoutId": 42},
+        {"data": {"workout": {"id": 42}}},
+        {"scheduledWorkoutId": None},
+        {"scheduledWorkoutId": True},
+        {"scheduledWorkoutId": {}},
+        {"scheduledWorkoutId": "  "},
+        {"scheduledWorkoutId": 1.5},
+    ],
+)
 async def test_missing_or_invalid_id_does_not_invent_one(
     scheduling_app, mock_garmin_client, tool, payload
 ):
@@ -84,7 +98,9 @@ async def test_missing_or_invalid_id_does_not_invent_one(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["schedule_workout", "schedule_workouts"])
-async def test_non_json_success_is_still_success(scheduling_app, mock_garmin_client, tool):
+async def test_non_json_success_is_still_success(
+    scheduling_app, mock_garmin_client, tool
+):
     response = mock_garmin_client.client.post.return_value
     response.status_code = 200
     response.json.side_effect = ValueError("No JSON body")
@@ -118,10 +134,15 @@ async def test_batch_preserves_each_entries_own_id(scheduling_app, mock_garmin_c
         Mock(status_code=200, json=Mock(return_value={"workoutScheduleId": 701})),
         Mock(status_code=200, json=Mock(return_value={"workoutScheduleId": 702})),
     ]
-    result = await scheduling_app.call_tool("schedule_workouts", {"schedules": [
-        {"workout_id": 42, "calendar_date": "2026-11-10"},
-        {"workout_id": 43, "calendar_date": "2026-11-11"},
-    ]})
+    result = await scheduling_app.call_tool(
+        "schedule_workouts",
+        {
+            "schedules": [
+                {"workout_id": 42, "calendar_date": "2026-11-10"},
+                {"workout_id": 43, "calendar_date": "2026-11-11"},
+            ]
+        },
+    )
     entries = json.loads(result[0][0].text)["results"]
 
     assert [e["scheduled_workout_id"] for e in entries] == ["701", "702"]
@@ -147,11 +168,19 @@ async def test_all_successful_http_codes_keep_success(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["schedule_workout", "schedule_workouts"])
-async def test_existing_schedule_remains_a_noop(scheduling_app, mock_garmin_client, tool):
+async def test_existing_schedule_remains_a_noop(
+    scheduling_app, mock_garmin_client, tool
+):
     mock_garmin_client.query_garmin_graphql.return_value = {
-        "data": {"workoutScheduleSummariesScalar": [
-            {"workoutId": 42, "scheduleDate": "2026-11-10", "scheduledWorkoutId": 701}
-        ]}
+        "data": {
+            "workoutScheduleSummariesScalar": [
+                {
+                    "workoutId": 42,
+                    "scheduleDate": "2026-11-10",
+                    "scheduledWorkoutId": 701,
+                }
+            ]
+        }
     }
 
     entry = await _schedule(scheduling_app, tool)

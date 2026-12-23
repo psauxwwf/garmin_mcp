@@ -3,10 +3,11 @@ Integration tests for activity_management module MCP tools
 
 Tests activity management tools using FastMCP integration with mocked Garmin API responses.
 """
+
 import json
 import pytest
 from unittest.mock import Mock
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import activity_management
 from tests.fixtures.garmin_responses import (
@@ -29,14 +30,15 @@ def app_with_activity_management(mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_get_activities_by_date_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_by_date_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities_by_date tool returns activities in date range"""
     # Tool now calls connectapi directly with explicit pagination params
     mock_garmin_client.connectapi.return_value = MOCK_ACTIVITIES
 
     result = await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_activities_by_date", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     assert result is not None
@@ -70,14 +72,20 @@ async def test_get_activities_by_date_handles_null_activity_type(
 
 
 @pytest.mark.asyncio
-async def test_get_activities_by_date_with_type(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_by_date_with_type(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities_by_date tool with activity type filter"""
     filtered_activities = [MOCK_ACTIVITIES[0]]  # Only running activities
     mock_garmin_client.connectapi.return_value = filtered_activities
 
     result = await app_with_activity_management.call_tool(
         "get_activities_by_date",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15", "activity_type": "running"}
+        {
+            "start_date": "2024-01-08",
+            "end_date": "2024-01-15",
+            "activity_type": "running",
+        },
     )
 
     assert result is not None
@@ -94,7 +102,9 @@ async def test_get_activities_by_date_with_type(app_with_activity_management, mo
 
 
 @pytest.mark.asyncio
-async def test_get_activities_fordate_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_fordate_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities_fordate tool returns activities for specific date"""
     # Setup mock
     mock_garmin_client.get_activities_fordate.return_value = {
@@ -103,8 +113,7 @@ async def test_get_activities_fordate_tool(app_with_activity_management, mock_ga
 
     # Call tool
     result = await app_with_activity_management.call_tool(
-        "get_activities_fordate",
-        {"date": "2024-01-15"}
+        "get_activities_fordate", {"date": "2024-01-15"}
     )
 
     # Verify
@@ -124,8 +133,7 @@ async def test_get_activity_tool(app_with_activity_management, mock_garmin_clien
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": activity_id}
+        "get_activity", {"activity_id": activity_id}
     )
 
     # Verify
@@ -161,7 +169,9 @@ async def test_get_activity_handles_null_nested_sections(
 
 
 @pytest.mark.asyncio
-async def test_get_activity_accepts_string_id(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_accepts_string_id(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity accepts large IDs serialized as strings
 
     Some MCP clients stringify large numeric IDs in tool call arguments
@@ -173,7 +183,7 @@ async def test_get_activity_accepts_string_id(app_with_activity_management, mock
 
     result = await app_with_activity_management.call_tool(
         "get_activity",
-        {"activity_id": "22833209898"}  # string, not int
+        {"activity_id": "22833209898"},  # string, not int
     )
 
     assert result is not None
@@ -219,6 +229,7 @@ async def test_set_activity_name_tool_rejects_blank_name(
 
 
 # ── Activity write tools ──────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_set_activity_type_tool(app_with_activity_management, mock_garmin_client):
@@ -407,7 +418,9 @@ async def test_set_activity_feel_rejects_invalid_value(
 
 
 @pytest.mark.asyncio
-async def test_get_activity_splits_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_splits_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_splits tool returns activity splits"""
     # Setup mock
     mock_garmin_client.get_activity_splits.return_value = MOCK_ACTIVITY_SPLITS
@@ -415,8 +428,7 @@ async def test_get_activity_splits_tool(app_with_activity_management, mock_garmi
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_splits",
-        {"activity_id": activity_id}
+        "get_activity_splits", {"activity_id": activity_id}
     )
 
     # Verify
@@ -425,7 +437,9 @@ async def test_get_activity_splits_tool(app_with_activity_management, mock_garmi
 
 
 @pytest.mark.asyncio
-async def test_get_activity_splits_elevation_fields(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_splits_elevation_fields(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_splits tool includes elevation gain and loss"""
     import json
 
@@ -435,8 +449,7 @@ async def test_get_activity_splits_elevation_fields(app_with_activity_management
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_splits",
-        {"activity_id": activity_id}
+        "get_activity_splits", {"activity_id": activity_id}
     )
 
     # Parse and verify elevation fields
@@ -454,15 +467,16 @@ async def test_get_activity_splits_elevation_fields(app_with_activity_management
 
 
 @pytest.mark.asyncio
-async def test_get_activity_splits_includes_swim_lengths(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_splits_includes_swim_lengths(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_splits tool preserves swim lap and nested length data."""
     import json
 
     mock_garmin_client.get_activity_splits.return_value = MOCK_SWIM_ACTIVITY_SPLITS
 
     result = await app_with_activity_management.call_tool(
-        "get_activity_splits",
-        {"activity_id": 22526515067}
+        "get_activity_splits", {"activity_id": 22526515067}
     )
 
     data = json.loads(result[0][0].text)
@@ -491,20 +505,18 @@ async def test_get_activity_splits_includes_swim_lengths(app_with_activity_manag
 
 
 @pytest.mark.asyncio
-async def test_get_activity_typed_splits_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_typed_splits_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_typed_splits tool returns typed splits"""
     # Setup mock
-    typed_splits = {
-        "runSplits": MOCK_ACTIVITY_SPLITS["lapDTOs"],
-        "swimSplits": []
-    }
+    typed_splits = {"runSplits": MOCK_ACTIVITY_SPLITS["lapDTOs"], "swimSplits": []}
     mock_garmin_client.get_activity_typed_splits.return_value = typed_splits
 
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_typed_splits",
-        {"activity_id": activity_id}
+        "get_activity_typed_splits", {"activity_id": activity_id}
     )
 
     # Verify
@@ -513,22 +525,23 @@ async def test_get_activity_typed_splits_tool(app_with_activity_management, mock
 
 
 @pytest.mark.asyncio
-async def test_get_activity_split_summaries_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_split_summaries_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_split_summaries tool returns split summaries"""
     # Setup mock
     split_summaries = {
         "totalDistance": 5000.0,
         "totalDuration": 1800.0,
         "avgSpeed": 2.78,
-        "avgHR": 145
+        "avgHR": 145,
     }
     mock_garmin_client.get_activity_split_summaries.return_value = split_summaries
 
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_split_summaries",
-        {"activity_id": activity_id}
+        "get_activity_split_summaries", {"activity_id": activity_id}
     )
 
     # Verify
@@ -545,7 +558,10 @@ async def test_get_activity_weather_metric_converts_to_celsius(
 
     # Raw Garmin payload is Fahrenheit (no unit field), e.g. 57 F for Erfurt.
     mock_garmin_client.get_activity_weather.return_value = {
-        "temp": 57, "apparentTemp": 57, "dewPoint": 50, "relativeHumidity": 77,
+        "temp": 57,
+        "apparentTemp": 57,
+        "dewPoint": 50,
+        "relativeHumidity": 77,
         "windSpeed": 8,
     }
     mock_garmin_client.get_unit_system.return_value = "metric"
@@ -555,9 +571,9 @@ async def test_get_activity_weather_metric_converts_to_celsius(
     )
     data = json_module.loads(result[0][0].text)
     assert data["temperature_unit"] == "C"
-    assert data["temperature"] == 13.9   # 57 F -> 13.9 C, not the raw 57
+    assert data["temperature"] == 13.9  # 57 F -> 13.9 C, not the raw 57
     assert data["apparent_temperature"] == 13.9
-    assert data["dew_point"] == 10.0      # 50 F -> 10 C
+    assert data["dew_point"] == 10.0  # 50 F -> 10 C
     # Wind is already metric — labeled km/h, NOT converted.
     assert data["wind_speed"] == 8
     assert data["wind_speed_unit"] == "km/h"
@@ -571,7 +587,9 @@ async def test_get_activity_weather_statute_us_keeps_fahrenheit(
     import json as json_module
 
     mock_garmin_client.get_activity_weather.return_value = {
-        "temp": 57, "dewPoint": 50, "windSpeed": 8,
+        "temp": 57,
+        "dewPoint": 50,
+        "windSpeed": 8,
     }
     mock_garmin_client.get_unit_system.return_value = "statute_us"
 
@@ -580,7 +598,7 @@ async def test_get_activity_weather_statute_us_keeps_fahrenheit(
     )
     data = json_module.loads(result[0][0].text)
     assert data["temperature_unit"] == "F"
-    assert data["temperature"] == 57      # unchanged
+    assert data["temperature"] == 57  # unchanged
     assert data["dew_point"] == 50
     assert data["wind_speed"] == 8
     assert data["wind_speed_unit"] == "mph"
@@ -588,14 +606,16 @@ async def test_get_activity_weather_statute_us_keeps_fahrenheit(
 
 
 @pytest.mark.asyncio
-async def test_get_activity_hr_in_timezones_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_hr_in_timezones_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_hr_in_timezones tool returns HR zone data"""
     # Setup mock
     hr_zones = {
         "zones": [
             {"zone": 1, "timeInZone": 300, "percentageInZone": 16.7},
             {"zone": 2, "timeInZone": 600, "percentageInZone": 33.3},
-            {"zone": 3, "timeInZone": 900, "percentageInZone": 50.0}
+            {"zone": 3, "timeInZone": 900, "percentageInZone": 50.0},
         ]
     }
     mock_garmin_client.get_activity_hr_in_timezones.return_value = hr_zones
@@ -603,8 +623,7 @@ async def test_get_activity_hr_in_timezones_tool(app_with_activity_management, m
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_hr_in_timezones",
-        {"activity_id": activity_id}
+        "get_activity_hr_in_timezones", {"activity_id": activity_id}
     )
 
     # Verify
@@ -619,15 +638,14 @@ async def test_get_activity_gear_tool(app_with_activity_management, mock_garmin_
     gear_data = {
         "gearId": 123,
         "displayName": "Running Shoes - Nike",
-        "gearTypeName": "SHOE"
+        "gearTypeName": "SHOE",
     }
     mock_garmin_client.get_activity_gear.return_value = gear_data
 
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_gear",
-        {"activity_id": activity_id}
+        "get_activity_gear", {"activity_id": activity_id}
     )
 
     # Verify
@@ -636,7 +654,9 @@ async def test_get_activity_gear_tool(app_with_activity_management, mock_garmin_
 
 
 @pytest.mark.asyncio
-async def test_get_activity_exercise_sets_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_exercise_sets_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_exercise_sets tool returns exercise sets for strength training"""
     # Setup mock
     exercise_sets = {
@@ -646,8 +666,8 @@ async def test_get_activity_exercise_sets_tool(app_with_activity_management, moc
                 "sets": [
                     {"setNumber": 1, "weight": 80.0, "reps": 10},
                     {"setNumber": 2, "weight": 80.0, "reps": 8},
-                    {"setNumber": 3, "weight": 80.0, "reps": 6}
-                ]
+                    {"setNumber": 3, "weight": 80.0, "reps": 6},
+                ],
             }
         ]
     }
@@ -656,8 +676,7 @@ async def test_get_activity_exercise_sets_tool(app_with_activity_management, moc
     # Call tool
     activity_id = 12345678901
     result = await app_with_activity_management.call_tool(
-        "get_activity_exercise_sets",
-        {"activity_id": activity_id}
+        "get_activity_exercise_sets", {"activity_id": activity_id}
     )
 
     # Verify
@@ -678,9 +697,14 @@ async def test_set_activity_exercise_sets_tool(
         {
             "activity_id": 12345678901,
             "sets": [
-                {"category": "deadlift", "exercise_name": "barbell_deadlift",
-                 "reps": 5, "weight_kg": 152.5, "duration_seconds": 40,
-                 "rest_seconds": 180},
+                {
+                    "category": "deadlift",
+                    "exercise_name": "barbell_deadlift",
+                    "reps": 5,
+                    "weight_kg": 152.5,
+                    "duration_seconds": 40,
+                    "rest_seconds": 180,
+                },
                 {"category": "BENCH_PRESS", "reps": 8, "weight_lb": 135},
                 {"category": "PULL_UP", "exercise_name": "PULL_UP", "reps": 10},
             ],
@@ -693,20 +717,44 @@ async def test_set_activity_exercise_sets_tool(
         json={
             "activityId": 12345678901,
             "exerciseSets": [
-                {"setType": "ACTIVE",
-                 "exercises": [{"category": "DEADLIFT", "name": "BARBELL_DEADLIFT",
-                                "probability": 100}],
-                 "repetitionCount": 5, "weight": 152500, "duration": 40},
-                {"setType": "REST", "exercises": [], "repetitionCount": None,
-                 "weight": -1, "duration": 180},
-                {"setType": "ACTIVE",
-                 "exercises": [{"category": "BENCH_PRESS", "name": None,
-                                "probability": 100}],
-                 "repetitionCount": 8, "weight": 61235, "duration": None},
-                {"setType": "ACTIVE",
-                 "exercises": [{"category": "PULL_UP", "name": None,
-                                "probability": 100}],
-                 "repetitionCount": 10, "weight": -1, "duration": None},
+                {
+                    "setType": "ACTIVE",
+                    "exercises": [
+                        {
+                            "category": "DEADLIFT",
+                            "name": "BARBELL_DEADLIFT",
+                            "probability": 100,
+                        }
+                    ],
+                    "repetitionCount": 5,
+                    "weight": 152500,
+                    "duration": 40,
+                },
+                {
+                    "setType": "REST",
+                    "exercises": [],
+                    "repetitionCount": None,
+                    "weight": -1,
+                    "duration": 180,
+                },
+                {
+                    "setType": "ACTIVE",
+                    "exercises": [
+                        {"category": "BENCH_PRESS", "name": None, "probability": 100}
+                    ],
+                    "repetitionCount": 8,
+                    "weight": 61235,
+                    "duration": None,
+                },
+                {
+                    "setType": "ACTIVE",
+                    "exercises": [
+                        {"category": "PULL_UP", "name": None, "probability": 100}
+                    ],
+                    "repetitionCount": 10,
+                    "weight": -1,
+                    "duration": None,
+                },
             ],
         },
         api=True,
@@ -726,15 +774,33 @@ async def test_set_activity_exercise_sets_keep_timing(
     mock_garmin_client.get_activity_exercise_sets.return_value = {
         "activityId": 12345678901,
         "exerciseSets": [
-            {"setType": "ACTIVE", "exercises": unknown, "repetitionCount": 4,
-             "weight": 0.0, "duration": 192.1, "startTime": "2026-10-08T08:21:23.0",
-             "messageIndex": 0},
-            {"setType": "REST", "exercises": [], "repetitionCount": None,
-             "weight": None, "duration": 90.5, "startTime": "2026-10-08T08:24:35.0",
-             "messageIndex": 1},
-            {"setType": "ACTIVE", "exercises": unknown, "repetitionCount": 6,
-             "weight": 0.0, "duration": 130.0, "startTime": "2026-10-08T08:26:06.0",
-             "messageIndex": 2},
+            {
+                "setType": "ACTIVE",
+                "exercises": unknown,
+                "repetitionCount": 4,
+                "weight": 0.0,
+                "duration": 192.1,
+                "startTime": "2026-10-08T08:21:23.0",
+                "messageIndex": 0,
+            },
+            {
+                "setType": "REST",
+                "exercises": [],
+                "repetitionCount": None,
+                "weight": None,
+                "duration": 90.5,
+                "startTime": "2026-10-08T08:24:35.0",
+                "messageIndex": 1,
+            },
+            {
+                "setType": "ACTIVE",
+                "exercises": unknown,
+                "repetitionCount": 6,
+                "weight": 0.0,
+                "duration": 130.0,
+                "startTime": "2026-10-08T08:26:06.0",
+                "messageIndex": 2,
+            },
         ],
     }
 
@@ -744,8 +810,13 @@ async def test_set_activity_exercise_sets_keep_timing(
             "activity_id": 12345678901,
             "keep_timing": True,
             "sets": [
-                {"category": "DEADLIFT", "exercise_name": "RACK_PULL", "reps": 4,
-                 "weight_kg": 120, "duration_seconds": 999},
+                {
+                    "category": "DEADLIFT",
+                    "exercise_name": "RACK_PULL",
+                    "reps": 4,
+                    "weight_kg": 120,
+                    "duration_seconds": 999,
+                },
                 {"category": "SQUAT", "reps": 6},
             ],
         },
@@ -774,8 +845,11 @@ async def test_set_activity_exercise_sets_keep_timing_rejects_count_mismatch(
 
     result = await app_with_activity_management.call_tool(
         "set_activity_exercise_sets",
-        {"activity_id": 12345678901, "keep_timing": True,
-         "sets": [{"category": "SQUAT"}, {"category": "SQUAT"}]},
+        {
+            "activity_id": 12345678901,
+            "keep_timing": True,
+            "sets": [{"category": "SQUAT"}, {"category": "SQUAT"}],
+        },
     )
 
     assert "has 1 active sets, got 2" in result[0][0].text
@@ -788,8 +862,10 @@ async def test_set_activity_exercise_sets_keep_timing_rejects_count_mismatch(
     [
         ([], "sets cannot be empty"),
         ([{"reps": 5}], "set 1: category is required"),
-        ([{"category": "SQUAT", "weight_kg": 100, "weight_lb": 220}],
-         "set 1: give weight_kg or weight_lb, not both"),
+        (
+            [{"category": "SQUAT", "weight_kg": 100, "weight_lb": 220}],
+            "set 1: give weight_kg or weight_lb, not both",
+        ),
         ([{"category": "SQUAT", "reps": 5.5}], "set 1: reps must be"),
     ],
 )
@@ -812,10 +888,7 @@ async def test_count_activities_tool(app_with_activity_management, mock_garmin_c
     mock_garmin_client.count_activities.return_value = MOCK_ACTIVITY_COUNT
 
     # Call tool
-    result = await app_with_activity_management.call_tool(
-        "count_activities",
-        {}
-    )
+    result = await app_with_activity_management.call_tool("count_activities", {})
 
     # Verify
     assert result is not None
@@ -830,8 +903,7 @@ async def test_get_activities_tool(app_with_activity_management, mock_garmin_cli
 
     # Call tool
     result = await app_with_activity_management.call_tool(
-        "get_activities",
-        {"start": 0, "limit": 20}
+        "get_activities", {"start": 0, "limit": 20}
     )
 
     # Verify
@@ -854,16 +926,15 @@ async def test_get_activities_rejects_negative_start(
 
 
 @pytest.mark.asyncio
-async def test_get_activity_types_tool(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_types_tool(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity_types tool returns available activity types"""
     # Setup mock
     mock_garmin_client.get_activity_types.return_value = MOCK_ACTIVITY_TYPES
 
     # Call tool
-    result = await app_with_activity_management.call_tool(
-        "get_activity_types",
-        {}
-    )
+    result = await app_with_activity_management.call_tool("get_activity_types", {})
 
     # Verify
     assert result is not None
@@ -871,13 +942,14 @@ async def test_get_activity_types_tool(app_with_activity_management, mock_garmin
 
 
 @pytest.mark.asyncio
-async def test_get_activities_includes_event_type(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_includes_event_type(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities returns event_type field for each activity"""
     mock_garmin_client.get_activities.return_value = MOCK_ACTIVITIES
 
     result = await app_with_activity_management.call_tool(
-        "get_activities",
-        {"start": 0, "limit": 20}
+        "get_activities", {"start": 0, "limit": 20}
     )
 
     data = json.loads(result[0][0].text)
@@ -886,13 +958,14 @@ async def test_get_activities_includes_event_type(app_with_activity_management, 
 
 
 @pytest.mark.asyncio
-async def test_get_activities_by_date_includes_event_type(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_by_date_includes_event_type(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities_by_date returns event_type field for each activity"""
     mock_garmin_client.connectapi.return_value = MOCK_ACTIVITIES
 
     result = await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_activities_by_date", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     data = json.loads(result[0][0].text)
@@ -901,7 +974,9 @@ async def test_get_activities_by_date_includes_event_type(app_with_activity_mana
 
 
 @pytest.mark.asyncio
-async def test_get_activities_omits_event_type_when_absent(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_omits_event_type_when_absent(
+    app_with_activity_management, mock_garmin_client
+):
     """Test that event_type is omitted gracefully when not present in the API response"""
     activity_without_event_type = {
         "activityId": 99999,
@@ -913,8 +988,7 @@ async def test_get_activities_omits_event_type_when_absent(app_with_activity_man
     mock_garmin_client.get_activities.return_value = [activity_without_event_type]
 
     result = await app_with_activity_management.call_tool(
-        "get_activities",
-        {"start": 0, "limit": 20}
+        "get_activities", {"start": 0, "limit": 20}
     )
 
     data = json.loads(result[0][0].text)
@@ -922,13 +996,14 @@ async def test_get_activities_omits_event_type_when_absent(app_with_activity_man
 
 
 @pytest.mark.asyncio
-async def test_get_activity_includes_event_type(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_includes_event_type(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity detail view returns event_type field"""
     mock_garmin_client.get_activity.return_value = MOCK_ACTIVITY_DETAILS
 
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": 12345678901}
+        "get_activity", {"activity_id": 12345678901}
     )
 
     data = json.loads(result[0][0].text)
@@ -936,7 +1011,9 @@ async def test_get_activity_includes_event_type(app_with_activity_management, mo
 
 
 @pytest.mark.asyncio
-async def test_get_activity_includes_description(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_includes_description(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activity surfaces the free-text description field.
 
     Regression: the detail view previously never extracted 'description', so a
@@ -946,8 +1023,7 @@ async def test_get_activity_includes_description(app_with_activity_management, m
     mock_garmin_client.get_activity.return_value = MOCK_ACTIVITY_DETAILS
 
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": 12345678901}
+        "get_activity", {"activity_id": 12345678901}
     )
 
     data = json.loads(result[0][0].text)
@@ -973,8 +1049,7 @@ async def test_get_activity_event_type_uses_event_type_dto(
     }
 
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": 1}
+        "get_activity", {"activity_id": 1}
     )
 
     data = json.loads(result[0][0].text)
@@ -983,13 +1058,14 @@ async def test_get_activity_event_type_uses_event_type_dto(
 
 # Error handling tests
 @pytest.mark.asyncio
-async def test_get_activities_by_date_no_data(app_with_activity_management, mock_garmin_client):
+async def test_get_activities_by_date_no_data(
+    app_with_activity_management, mock_garmin_client
+):
     """Test get_activities_by_date tool when no activities found returns empty JSON"""
     mock_garmin_client.connectapi.return_value = []
 
     result = await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_activities_by_date", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
 
     assert result is not None
@@ -1007,8 +1083,7 @@ async def test_get_activity_exception(app_with_activity_management, mock_garmin_
 
     # Call tool
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": 12345678901}
+        "get_activity", {"activity_id": 12345678901}
     )
 
     # Verify error is handled gracefully
@@ -1024,8 +1099,7 @@ async def test_get_activity_not_found(app_with_activity_management, mock_garmin_
 
     # Call tool
     result = await app_with_activity_management.call_tool(
-        "get_activity",
-        {"activity_id": 99999999999}
+        "get_activity", {"activity_id": 99999999999}
     )
 
     # Verify helpful message is returned
@@ -1034,7 +1108,9 @@ async def test_get_activity_not_found(app_with_activity_management, mock_garmin_
 
 
 @pytest.mark.asyncio
-async def test_set_activity_name_exception(app_with_activity_management, mock_garmin_client):
+async def test_set_activity_name_exception(
+    app_with_activity_management, mock_garmin_client
+):
     """Test set_activity_name tool when API raises exception"""
     mock_garmin_client.set_activity_name.side_effect = Exception("API Error")
 
@@ -1049,6 +1125,7 @@ async def test_set_activity_name_exception(app_with_activity_management, mock_ga
 
 # ── Pagination tests ──────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_get_activities_by_date_pagination_metadata_first_page(
     app_with_activity_management, mock_garmin_client
@@ -1057,8 +1134,7 @@ async def test_get_activities_by_date_pagination_metadata_first_page(
     mock_garmin_client.connectapi.return_value = MOCK_ACTIVITIES
 
     result = await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-01-31"}
+        "get_activities_by_date", {"start_date": "2024-01-01", "end_date": "2024-01-31"}
     )
 
     data = json.loads(result[0][0].text)
@@ -1082,7 +1158,7 @@ async def test_get_activities_by_date_has_more_when_full_page(
 
     result = await app_with_activity_management.call_tool(
         "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-12-31", "page_size": page_size}
+        {"start_date": "2024-01-01", "end_date": "2024-12-31", "page_size": page_size},
     )
 
     data = json.loads(result[0][0].text)
@@ -1096,11 +1172,12 @@ async def test_get_activities_by_date_no_more_on_partial_page(
     app_with_activity_management, mock_garmin_client
 ):
     """Test has_more=False and no next_page when fewer than page_size results returned"""
-    mock_garmin_client.connectapi.return_value = MOCK_ACTIVITIES  # 2 activities < page_size 100
+    mock_garmin_client.connectapi.return_value = (
+        MOCK_ACTIVITIES  # 2 activities < page_size 100
+    )
 
     result = await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-01-31"}
+        "get_activities_by_date", {"start_date": "2024-01-01", "end_date": "2024-01-31"}
     )
 
     data = json.loads(result[0][0].text)
@@ -1117,7 +1194,12 @@ async def test_get_activities_by_date_second_page_offset(
 
     await app_with_activity_management.call_tool(
         "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-12-31", "page": 1, "page_size": 50}
+        {
+            "start_date": "2024-01-01",
+            "end_date": "2024-12-31",
+            "page": 1,
+            "page_size": 50,
+        },
     )
 
     mock_garmin_client.connectapi.assert_called_once_with(
@@ -1125,7 +1207,7 @@ async def test_get_activities_by_date_second_page_offset(
         params={
             "startDate": "2024-01-01",
             "endDate": "2024-12-31",
-            "start": "50",   # page=1 * page_size=50
+            "start": "50",  # page=1 * page_size=50
             "limit": "50",
         },
     )
@@ -1140,7 +1222,7 @@ async def test_get_activities_by_date_page_size_capped_at_200(
 
     await app_with_activity_management.call_tool(
         "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-12-31", "page_size": 999}
+        {"start_date": "2024-01-01", "end_date": "2024-12-31", "page_size": 999},
     )
 
     call_params = mock_garmin_client.connectapi.call_args[1]["params"]
@@ -1155,8 +1237,7 @@ async def test_get_activities_by_date_default_page_size_is_100(
     mock_garmin_client.connectapi.return_value = MOCK_ACTIVITIES
 
     await app_with_activity_management.call_tool(
-        "get_activities_by_date",
-        {"start_date": "2024-01-01", "end_date": "2024-01-31"}
+        "get_activities_by_date", {"start_date": "2024-01-01", "end_date": "2024-01-31"}
     )
 
     call_params = mock_garmin_client.connectapi.call_args[1]["params"]
@@ -1166,8 +1247,11 @@ async def test_get_activities_by_date_default_page_size_is_100(
 
 # --- create_manual_activity --------------------------------------------------
 
+
 @pytest.mark.asyncio
-async def test_create_manual_activity_success(app_with_activity_management, mock_garmin_client):
+async def test_create_manual_activity_success(
+    app_with_activity_management, mock_garmin_client
+):
     """Test create_manual_activity returns success with the API response."""
     mock_garmin_client.create_manual_activity.return_value = {"activityId": 999}
 
@@ -1196,7 +1280,9 @@ async def test_create_manual_activity_success(app_with_activity_management, mock
 
 
 @pytest.mark.asyncio
-async def test_create_manual_activity_custom_fields(app_with_activity_management, mock_garmin_client):
+async def test_create_manual_activity_custom_fields(
+    app_with_activity_management, mock_garmin_client
+):
     """Test create_manual_activity forwards all optional fields."""
     mock_garmin_client.create_manual_activity.return_value = {"activityId": 123}
 
@@ -1266,9 +1352,13 @@ async def test_create_manual_activity_rejects_empty_type_key(
 
 
 @pytest.mark.asyncio
-async def test_create_manual_activity_exception(app_with_activity_management, mock_garmin_client):
+async def test_create_manual_activity_exception(
+    app_with_activity_management, mock_garmin_client
+):
     """Test that API exceptions are returned as error strings."""
-    mock_garmin_client.create_manual_activity.side_effect = Exception("Garmin API error")
+    mock_garmin_client.create_manual_activity.side_effect = Exception(
+        "Garmin API error"
+    )
 
     result = await app_with_activity_management.call_tool(
         "create_manual_activity",
@@ -1295,15 +1385,18 @@ async def test_create_manual_activity_strips_type_before_payload_and_default_nam
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("invalid", [
-    {"date": "2024-02-30"},
-    {"date": "03/01/2024"},
-    {"date": "2024-3-1"},
-    {"start_time": "09:00:00"},
-    {"start_time": "9:00"},
-    {"start_time": "24:00"},
-    {"distance_km": -1},
-])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"date": "2024-02-30"},
+        {"date": "03/01/2024"},
+        {"date": "2024-3-1"},
+        {"start_time": "09:00:00"},
+        {"start_time": "9:00"},
+        {"start_time": "24:00"},
+        {"distance_km": -1},
+    ],
+)
 async def test_create_manual_activity_rejects_invalid_timestamp_or_distance(
     app_with_activity_management, mock_garmin_client, invalid
 ):
@@ -1319,12 +1412,15 @@ async def test_create_manual_activity_rejects_invalid_timestamp_or_distance(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure,expected_committed", [
-    ("read_timeout", "unknown"),
-    ("server_error", "unknown"),
-    ("rejected", False),
-    ("connect_timeout", False),
-])
+@pytest.mark.parametrize(
+    "failure,expected_committed",
+    [
+        ("read_timeout", "unknown"),
+        ("server_error", "unknown"),
+        ("rejected", False),
+        ("connect_timeout", False),
+    ],
+)
 async def test_create_manual_activity_reports_write_commit_uncertainty(
     app_with_activity_management, mock_garmin_client, failure, expected_committed
 ):
@@ -1333,8 +1429,12 @@ async def test_create_manual_activity_reports_write_commit_uncertainty(
 
     errors = {
         "read_timeout": requests.exceptions.ReadTimeout("read timed out"),
-        "server_error": GarminConnectConnectionError("HTTP error: API Error 503 - gateway"),
-        "rejected": GarminConnectConnectionError("HTTP error: API Error 400 - invalid request"),
+        "server_error": GarminConnectConnectionError(
+            "HTTP error: API Error 503 - gateway"
+        ),
+        "rejected": GarminConnectConnectionError(
+            "HTTP error: API Error 400 - invalid request"
+        ),
         "connect_timeout": requests.exceptions.ConnectTimeout("connection timed out"),
     }
     mock_garmin_client.create_manual_activity.side_effect = errors[failure]
@@ -1367,7 +1467,9 @@ async def test_create_manual_activity_reports_committed_write_if_response_cannot
 
 
 @pytest.mark.asyncio
-async def test_get_activity_splits_wrapped_lap_distance_is_nulled(app_with_activity_management, mock_garmin_client):
+async def test_get_activity_splits_wrapped_lap_distance_is_nulled(
+    app_with_activity_management, mock_garmin_client
+):
     """Garmin's splits API passes a wrapped negative lap distance through; null and flag it.
 
     Live value: a zero-length fenix 8 lap recorded -4 cm, which the splits

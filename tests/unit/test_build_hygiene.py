@@ -7,7 +7,6 @@ import re
 import shutil
 import subprocess
 import sys
-from zipfile import ZipFile
 
 import pytest
 
@@ -37,27 +36,24 @@ def _executable(path, body):
     path.chmod(0o755)
 
 
-def test_dxt_build_uses_project_runtime_from_another_directory(tmp_path):
+def test_task_runs_offline_tests_from_project_directory(tmp_path):
     project = tmp_path / "checkout"
-    scripts = project / "scripts"
-    scripts.mkdir(parents=True)
-    (project / "dxt").mkdir()
-    shutil.copy(REPO_ROOT / "scripts" / "build_dxt.sh", scripts)
-    (scripts / "generate_dxt_tools.py").write_text("# generator supplied by the project\n")
-    (project / "dxt" / "manifest.json").write_text('{"tools": []}\n')
+    project.mkdir()
+    shutil.copy(REPO_ROOT / "Taskfile.yml", project)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    _executable(bin_dir / "python3", "raise SystemExit('system python must not run')\n")
+    calls = tmp_path / "calls.jsonl"
     _executable(
         bin_dir / "uv",
         "import json, pathlib, sys\n"
         f"project = pathlib.Path({str(project)!r})\n"
-        "assert sys.argv[1:] == ['run', '--project', str(project), 'python', "
-        "str(project / 'scripts' / 'generate_dxt_tools.py')]\n"
-        "(project / 'dxt' / 'manifest.json').write_text(json.dumps({'tools': [{'name': 'generated'}]}))\n",
+        f"calls = pathlib.Path({str(calls)!r})\n"
+        "with calls.open('a') as out: out.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        "assert pathlib.Path.cwd() == project\n"
+        "assert sys.argv[1:] == ['run', 'pytest', 'tests/unit', 'tests/integration', '-q', '-p', 'no:cacheprovider', '-x']\n",
     )
     result = subprocess.run(
-        ["bash", str(scripts / "build_dxt.sh")],
+        ["task", "--taskfile", str(project / "Taskfile.yml"), "test", "--", "-x"],
         cwd=tmp_path,
         env={**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]},
         capture_output=True,
@@ -65,8 +61,7 @@ def test_dxt_build_uses_project_runtime_from_another_directory(tmp_path):
         timeout=10,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    with ZipFile(project / "garmin-mcp.dxt") as bundle:
-        assert json.loads(bundle.read("manifest.json")) == {"tools": [{"name": "generated"}]}
+    assert len(calls.read_text().splitlines()) == 1
 
 
 def _installation_step():
@@ -117,4 +112,6 @@ def test_installation_smoke_fails_on_errors_without_starting_server(tmp_path, fa
     invocations = [json.loads(line) for line in calls.read_text().splitlines()]
     assert ["run", "garmin-mcp", "--help"] not in invocations
     assert re.search(r"timeout-minutes: [1-9]\d*", step)
-    assert (result.returncode != 0) if failure else (result.returncode == 0), result.stderr
+    assert (result.returncode != 0) if failure else (result.returncode == 0), (
+        result.stderr
+    )

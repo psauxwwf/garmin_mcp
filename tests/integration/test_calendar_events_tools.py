@@ -4,10 +4,11 @@ Integration tests for the calendar_events module MCP tools.
 Covers get_calendar_events using FastMCP integration with a mocked Garmin
 client. No real Garmin account or network access is used.
 """
+
 import json
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 from garmin_mcp import calendar_events
 
@@ -49,6 +50,7 @@ def _month(*items):
 
 
 # --- get_calendar_events --------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_get_calendar_events_curates_fields(
@@ -255,7 +257,9 @@ async def test_get_calendar_events_normalises_blank_location(
     app_with_calendar_events, mock_garmin_client
 ):
     """Garmin sends an empty location string for many events; report None."""
-    mock_garmin_client.get_scheduled_workouts.return_value = _month(_race("2026-10-17", location=""))
+    mock_garmin_client.get_scheduled_workouts.return_value = _month(
+        _race("2026-10-17", location="")
+    )
 
     result = await app_with_calendar_events.call_tool(
         "get_calendar_events", {"start_date": "2026-10-01", "end_date": "2026-10-31"}
@@ -339,9 +343,7 @@ async def test_get_calendar_events_ignores_non_time_custom_goal(
     app_with_calendar_events, mock_garmin_client
 ):
     """Only second-based time goals are exposed as goal_time_seconds."""
-    mock_garmin_client.get_scheduled_workouts.return_value = _month(
-        _race("2026-10-17")
-    )
+    mock_garmin_client.get_scheduled_workouts.return_value = _month(_race("2026-10-17"))
     mock_garmin_client.connectapi.return_value = {
         "eventCustomization": {
             "customGoal": {
@@ -382,9 +384,7 @@ async def test_get_calendar_events_keeps_event_when_detail_fetch_fails(
     app_with_calendar_events, mock_garmin_client
 ):
     """A missing detail response does not make the calendar list fail."""
-    mock_garmin_client.get_scheduled_workouts.return_value = _month(
-        _race("2026-10-17")
-    )
+    mock_garmin_client.get_scheduled_workouts.return_value = _month(_race("2026-10-17"))
     mock_garmin_client.connectapi.side_effect = Exception("detail unavailable")
 
     result = await app_with_calendar_events.call_tool(

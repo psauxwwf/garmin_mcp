@@ -25,7 +25,7 @@ Garmin's API is accessed via the awesome [python-garminconnect](https://github.c
 
 ### Tool Coverage
 
-This MCP server registers **161 tools** across 16 functional modules using [python-garminconnect](https://github.com/cyberjunky/python-garminconnect) (v0.3.2):
+This MCP server registers **161 tools** across 16 functional modules using [python-garminconnect](https://github.com/cyberjunky/python-garminconnect) (v0.3.22 or newer):
 
 - ✅ Activity Management (23 tools) - includes write tools for type, description, event type, perceived effort, feel, and exercise sets
 - ✅ Health & Wellness (33 tools) - includes custom lightweight summary tools
@@ -45,7 +45,7 @@ This MCP server registers **161 tools** across 16 functional modules using [pyth
 - ✅ Data Management (3 tools) - upload body composition, hydration, and blood pressure
 - ✅ Calendar Events (1 tool) - scheduled activities, workouts, and events
 
-The tool list is generated from these registrations by `scripts/generate_dxt_tools.py` and included in `dxt/manifest.json`. Activity Analysis and Activity File Downloads share one module.
+Activity Analysis and Activity File Downloads share one module.
 
 > **Note:** Power/DI2-specific analyses require a compatible power meter (e.g., Garmin Rally, Favero Assioma, PowerTap P1) and/or Shimano Di2 / SRAM eTap electronic shifting. HR-only resampling does not. The `fitparse` dependency is installed automatically.
 
@@ -462,37 +462,12 @@ Use either `zoneNumber` or `targetValueOne` / `targetValueTwo` on a target, not
 both. Garmin treats the named zone as authoritative and silently discards a
 coexisting custom range, so the upload tools reject that ambiguous shape.
 
-## One-click Install (Claude Desktop)
-
-The easiest way to add this server to Claude Desktop is via the `.dxt` Desktop Extension file — no JSON editing required.
-
-### Download and install
-
-1. Download the latest `garmin-mcp.dxt` from the [Releases page](https://github.com/Taxuspt/garmin_mcp/releases).
-2. Drag the `.dxt` file into the Claude Desktop window, **or** double-click it, **or** go to **Settings → Extensions → Install Extension** and select the file.
-3. Claude Desktop will prompt you for optional configuration (token path, email, password).
-
-### First-time authentication
-
-The extension installs and runs the server automatically, but you must authenticate with Garmin once before data can be fetched:
-
-```bash
-uvx --python 3.12 --from git+https://github.com/Taxuspt/garmin_mcp garmin-mcp-auth
-```
-
-This saves OAuth tokens to `~/.garminconnect`. After that the server works without any credentials in the config.
-
-> **Note:** Tokens are valid for approximately 6 months. Re-run `garmin-mcp-auth` when they expire.
-
-### Build the `.dxt` yourself
-
-```bash
-bash scripts/build_dxt.sh   # produces garmin-mcp.dxt in the repo root
-```
-
----
-
 ## Setup
+
+For development, install [Task](https://taskfile.dev/), then use `task sync`,
+`task run`, `task test`, and `task typecheck`. Use `task auth` to authenticate.
+The existing codebase still has type-checking findings. Run `task --list` for
+all available tasks.
 
 ### Quick Start for MCP Clients
 
@@ -1293,7 +1268,7 @@ uv run pytest tests/e2e/ -m e2e -v
 ### Test Structure
 
 - **Unit tests** (`tests/unit/`): Test helpers, configuration, authentication logic, and packaging safeguards without contacting Garmin
-- **Integration tests** (`tests/integration/`): Test all MCP tools using FastMCP integration with mocked Garmin API responses
+- **Integration tests** (`tests/integration/`): Test MCP tools using mocked Garmin API responses
 - **Fixtures** (`tests/fixtures/`): Shared mock API responses and captured payloads
 - **End-to-end tests** (`tests/e2e/`): Test with real MCP server and Garmin API (requires valid credentials). Only run with `-m e2e`.
 

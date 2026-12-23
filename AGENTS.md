@@ -2,7 +2,11 @@
 
 ## Overview
 
-This is a Model Context Protocol (MCP) server that connects to Garmin Connect and exposes fitness and health data to Claude and other MCP-compatible clients. The server provides 161 tools organized into 16 functional modules. `scripts/generate_dxt_tools.py` registers the modules with a mocked client to produce the tool list in `dxt/manifest.json`.
+This is a Model Context Protocol (MCP) server that connects to Garmin Connect and exposes fitness and health data to Claude and other MCP-compatible clients. The server provides 161 tools organized into 16 functional modules.
+
+## Task Runner
+
+Use the root `Taskfile.yml` as the entry point for development tasks. Run `task --list` for the available commands. `task sync` installs dependencies, `task run` starts the server, `task auth` authenticates, `task test` runs offline tests, `task test:file -- <path>` runs selected tests, and `task typecheck` runs ty. Pass additional arguments after `--`. Run `task test:e2e` only when explicitly requested: it accesses a real account and can modify data.
 
 ## Critical: Garmin API Integration
 
@@ -10,7 +14,7 @@ This is a Model Context Protocol (MCP) server that connects to Garmin Connect an
 
 ### When Debugging or Implementing New Tools
 
-**Read the installed version of python-garminconnect in `.venv/lib/python*/site-packages/garminconnect/` first.** Its `__init__.py`, `client.py`, and `fit.py` are the source of truth for available methods, signatures, request payloads, and response handling. Upstream examples can describe a newer version than this project uses.
+**Read the installed version of python-garminconnect in `.venv/lib/python*/site-packages/garminconnect/` first.** Its `api/`, `client/`, and `fit.py` are the source of truth for available methods, signatures, request payloads, and response handling. Upstream examples can describe a newer version than this project uses.
 
 For supplementary examples, consult the python-garminconnect repository:
 
@@ -25,14 +29,14 @@ Check these against the installed library when looking for:
 
 ### Library Version
 
-Currently using: `garminconnect==0.3.2` (see [pyproject.toml](pyproject.toml))
+Requires `garminconnect[workout]>=0.3.22`; see [uv.lock](uv.lock) for the resolved version.
 
 ### Important Note
 
 Not all Garmin Connect API endpoints have corresponding methods in python-garminconnect. Before implementing a new tool:
 1. Search the installed library source for the method and read its implementation.
 2. Check [example.py](https://github.com/cyberjunky/python-garminconnect/blob/master/example.py) and [demo.py](https://github.com/cyberjunky/python-garminconnect/blob/master/demo.py) for supplementary examples.
-3. Verify that any examples apply to the pinned version.
+3. Verify that any examples apply to the installed, locked version.
 
 If a method doesn't exist in python-garminconnect, you'll need to either:
 - Use an alternative method that provides similar data
@@ -136,7 +140,7 @@ def register_tools(app):
 
 ### Main Server ([__init__.py](src/garmin_mcp/__init__.py))
 
-The main server:
+The main server uses MCP SDK v2's `MCPServer` and:
 1. Initializes the Garmin Connect client
 2. Configures all modules with the client instance
 3. Registers all tools from each module
@@ -160,7 +164,7 @@ This saves OAuth tokens to `~/.garminconnect` so the MCP server can start withou
 
 ### Adding a New Tool
 
-1. **Check python-garminconnect first**: Read the method in the installed, pinned library and verify its signature and payload handling.
+1. **Check python-garminconnect first**: Read the method in the installed, locked library and verify its signature and payload handling.
 
 2. **Choose the correct module**: Add the tool to the appropriate module based on functionality
 
@@ -193,20 +197,20 @@ All tools should:
 
 ## Testing
 
-Unit and integration tests run offline with mocked Garmin clients. Obtain the current test count with `uv run pytest tests/unit tests/integration --collect-only -q`.
+Unit and integration tests run offline with mocked Garmin clients. Obtain the current test count with `task test -- --collect-only`.
 
 ```bash
 # Run the offline suite
-uv run pytest tests/unit tests/integration -q -p no:cacheprovider
+task test
 
 # Run specific module tests
-uv run pytest tests/integration/test_health_wellness_tools.py -v
+task test:file -- tests/integration/test_health_wellness_tools.py -v
 ```
 
 **End-to-end tests** use the real MCP server and Garmin API. They are deselected by default, require credentials, and can create or delete foods, food logs, and workouts. Run them only when explicitly requested:
 
 ```bash
-uv run pytest tests/e2e/ -m e2e -v
+task test:e2e
 ```
 
 ### Test Structure
@@ -306,11 +310,12 @@ Check logs at:
 
 ## Key Dependencies
 
-- `garminconnect==0.3.2` - Garmin Connect API wrapper
-- `mcp>=1.28.1,<2` - Model Context Protocol SDK
+- Python `>=3.12`
+- `garminconnect[workout]>=0.3.22` - Garmin Connect API wrapper
+- `mcp>=2.4.1,<3` - Model Context Protocol SDK
 - `fitparse>=1.2.0` - FIT file parsing for activity analysis
-- `python-dotenv==1.2.2` - Environment variable management
-- `requests==2.33.0` - HTTP client
+- `requests>=2.34.2` - HTTP client
+- `ty>=1.5.0` - development type checker; existing findings remain
 
 ## Resources
 

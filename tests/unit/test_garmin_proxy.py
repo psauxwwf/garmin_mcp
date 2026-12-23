@@ -55,7 +55,9 @@ class TestGarminProxy:
     def test_empty_original_message_still_gets_hint(self):
         proxy = self._proxy(get_steps_data=GarminConnectConnectionError())
         exc = pytest.raises(GarminConnectConnectionError, proxy.get_steps_data)
-        assert str(exc.value).startswith("Garmin Connect request failed: unknown error. ")
+        assert str(exc.value).startswith(
+            "Garmin Connect request failed: unknown error. "
+        )
 
     def test_unknown_exception_is_re_raised_unchanged(self):
         proxy = self._proxy(get_activities=ValueError("unexpected"))
@@ -136,17 +138,24 @@ class TestResolveCallTimeout:
         assert _resolve_call_timeout() == _DEFAULT_CALL_TIMEOUT
 
 
-@pytest.mark.parametrize("status, hint", [
-    (401, "Re-run 'garmin-mcp-auth'"),
-    (429, "Wait a few minutes"),
-    (400, "Check the request arguments"),
-    (403, "Check the request arguments"),
-    (404, "Check the request arguments"),
-    (500, "server error"),
-])
+@pytest.mark.parametrize(
+    "status, hint",
+    [
+        (401, "Re-run 'garmin-mcp-auth'"),
+        (429, "Wait a few minutes"),
+        (400, "Check the request arguments"),
+        (403, "Check the request arguments"),
+        (404, "Check the request arguments"),
+        (500, "server error"),
+    ],
+)
 def test_proxy_classifies_real_library_http_error_shape(status, hint):
     """Run the real Garmin.connectapi wrapper with its HTTP client mocked."""
-    from garminconnect import Garmin
+    from garminconnect import (
+        Garmin,
+        GarminConnectAuthenticationError,
+        GarminConnectTooManyRequestsError,
+    )
 
     garmin = Garmin.__new__(Garmin)
     garmin.client = Mock()
@@ -154,7 +163,11 @@ def test_proxy_classifies_real_library_http_error_shape(status, hint):
         f"API Error {status} - rejected"
     )
     proxy = _GarminProxy(garmin, timeout=0)
-    with pytest.raises(GarminConnectConnectionError) as caught:
+    expected = {
+        401: GarminConnectAuthenticationError,
+        429: GarminConnectTooManyRequestsError,
+    }.get(status, GarminConnectConnectionError)
+    with pytest.raises(expected) as caught:
         proxy.connectapi("/test")
     assert hint in str(caught.value)
     assert "check your network" not in str(caught.value)
@@ -165,10 +178,12 @@ def test_proxy_translates_direct_http_client_writes():
     """A raw Client attribute is non-callable and used directly by write tools."""
     from types import SimpleNamespace
 
-    http_client = SimpleNamespace(put=Mock(side_effect=GarminConnectConnectionError(
-        "API Error 401 - expired"
-    )))
+    http_client = SimpleNamespace(
+        put=Mock(side_effect=GarminConnectConnectionError("API Error 401 - expired"))
+    )
     proxy = _GarminProxy(SimpleNamespace(client=http_client), timeout=0)
     with pytest.raises(GarminConnectConnectionError, match="Re-run 'garmin-mcp-auth'"):
         proxy.client.put("connectapi", "/test", json={"x": 1}, api=True)
-    http_client.put.assert_called_once_with("connectapi", "/test", json={"x": 1}, api=True)
+    http_client.put.assert_called_once_with(
+        "connectapi", "/test", json={"x": 1}, api=True
+    )

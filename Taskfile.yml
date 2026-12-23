@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  default:
+    desc: Show available tasks.
+    cmds:
+      - task --list
+
+  sync:
+    desc: Install project and development dependencies.
+    cmds:
+      - uv sync {{.CLI_ARGS}}
+
+  run:
+    desc: Start the MCP server.
+    cmds:
+      - uv run garmin-mcp
+
+  auth:
+    desc: Authenticate with Garmin Connect.
+    interactive: true
+    cmds:
+      - uv run garmin-mcp-auth {{.CLI_ARGS}}
+
+  test:
+    desc: Run offline unit and integration tests.
+    cmds:
+      - uv run pytest tests/unit tests/integration -q -p no:cacheprovider {{.CLI_ARGS}}
+
+  test:file:
+    desc: Run selected tests passed after --.
+    requires:
+      vars: [CLI_ARGS]
+    cmds:
+      - uv run pytest {{.CLI_ARGS}}
+
+  test:e2e:
+    desc: Run live Garmin tests (may modify account data).
+    cmds:
+      - uv run pytest tests/e2e -m e2e -v {{.CLI_ARGS}}
+
+  typecheck:
+    desc: Check Python types with ty.
+    cmds:
+      - uv run ty check {{.CLI_ARGS}}
+

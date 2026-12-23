@@ -14,9 +14,14 @@ import threading
 
 import anyio
 import requests
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
-from garminconnect import Garmin, GarminConnectAuthenticationError, GarminConnectConnectionError, GarminConnectTooManyRequestsError
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
 
 # Import all modules
 from garmin_mcp import token_utils
@@ -58,15 +63,9 @@ def get_mfa() -> str:
     raise RuntimeError(message)
 
 
-def _normalize_optional_user_config(value: str | None, key: str) -> str | None:
-    """Treat an unresolved optional Desktop Extension value as unset."""
-    unresolved_placeholder = f"${{user_config.{key}}}"
-    return None if value == unresolved_placeholder else value
-
-
 # --- Credentials and token locations ----------------------------------------
 # Read when main() or init_api() runs, not at import time, so importing the
-# package (tests, garmin-mcp-auth, the DXT tool generator) has no side effects
+# package in tests or garmin-mcp-auth has no side effects
 # and a bad environment fails with a message instead of an import traceback.
 #   GARMIN_EMAIL / GARMIN_EMAIL_FILE       - one of the two, never both
 #   GARMIN_PASSWORD / GARMIN_PASSWORD_FILE - one of the two, never both
@@ -486,9 +485,7 @@ def _off_event_loop(fn):
 
     @functools.wraps(fn)
     async def run_off_loop(*args, **kwargs):
-        return await anyio.to_thread.run_sync(
-            lambda: asyncio.run(fn(*args, **kwargs))
-        )
+        return await anyio.to_thread.run_sync(lambda: asyncio.run(fn(*args, **kwargs)))
 
     return run_off_loop
 
@@ -563,6 +560,8 @@ class _ToolFilter:
 
     def __getattr__(self, item):
         return getattr(self._app, item)
+
+
 # ---------------------------------------------------------------------------
 
 
@@ -578,12 +577,6 @@ def init_api(email, password, tokenstore=None, tokenstore_base64=None, is_cn=Non
         tokenstore_base64 = token_utils.get_token_base64_path()
     if is_cn is None:
         is_cn = _resolve_is_cn()
-
-    # Claude Desktop may leave blank optional user_config values as literal
-    # placeholders. Do not mistake those strings for credentials and trigger a
-    # rate-limited Garmin login from a non-interactive MCP process.
-    email = _normalize_optional_user_config(email, "garmin_email")
-    password = _normalize_optional_user_config(password, "garmin_password")
 
     try:
         # Using Oauth1 and OAuth2 token files from directory
@@ -612,7 +605,12 @@ def init_api(email, password, tokenstore=None, tokenstore_base64=None, is_cn=Non
             garmin = Garmin(is_cn=is_cn)
             garmin.login(tokenstore)
 
-    except (FileNotFoundError, GarminConnectConnectionError, GarminConnectTooManyRequestsError, GarminConnectAuthenticationError) as token_error:
+    except (
+        FileNotFoundError,
+        GarminConnectConnectionError,
+        GarminConnectTooManyRequestsError,
+        GarminConnectAuthenticationError,
+    ) as token_error:
         # Tokens are missing, unreadable, rejected, or Garmin was unreachable.
         # Say which: the library raises the same "Username and password are
         # required" error for a missing directory, a corrupt file and a path
@@ -642,7 +640,11 @@ def init_api(email, password, tokenstore=None, tokenstore_base64=None, is_cn=Non
         )
         try:
             garmin = Garmin(
-                email=email, password=password, is_cn=is_cn, prompt_mfa=get_mfa, return_on_mfa=True
+                email=email,
+                password=password,
+                is_cn=is_cn,
+                prompt_mfa=get_mfa,
+                return_on_mfa=True,
             )
             # sys.stdout is a _ThreadFilteredStream (installed in main());
             # any stray progress output from this call is already discarded
@@ -719,9 +721,7 @@ def init_api(email, password, tokenstore=None, tokenstore_base64=None, is_cn=Non
                 else:
                     print("Invalid email or password.", file=sys.stderr)
             elif isinstance(err, GarminConnectTooManyRequestsError):
-                print(
-                    "Too many requests. Please wait and try again.", file=sys.stderr
-                )
+                print("Too many requests. Please wait and try again.", file=sys.stderr)
             elif isinstance(err, GarminConnectConnectionError):
                 # Credential rejection has its own library exception type.
                 # Keep the failed strategy/status for HTML or transport failures.
@@ -748,6 +748,7 @@ def main():
     # Force binary-transparent newlines so JSON messages arrive intact.
     if sys.platform == "win32":
         import io
+
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, newline="\n")
 
     # Garmin login (init_api) runs on a background thread below so it can't
@@ -803,27 +804,34 @@ def main():
     calendar_events.configure(garmin_client)
 
     # Create the MCP app, wrapped so the env-var filter can drop tools.
-    # host/port only matter for the HTTP transports; stdio ignores them.
-    fastmcp = FastMCP(
-        "Garmin Connect v1.0",
-        host=http_host,
-        port=http_port,
-        stateless_http=stateless_http,
-    )
+    # MCP v2 receives HTTP transport options at run time, not construction.
+    fastmcp = MCPServer("Garmin Connect v1.0")
     app = _ToolFilter(fastmcp, enabled_tools, disabled_tools, profile_tools)
     if profile_tools is not None:
         profile_name = os.getenv("GARMIN_TOOL_PROFILE", "").strip().lower()
         print(
             f"Tool profile: {profile_name} ({len(profile_tools)} tool(s))"
-            + (f", plus {len(enabled_tools)} from the allowlist" if enabled_tools else "")
-            + (f", minus the {len(disabled_tools)} in the denylist" if disabled_tools else "")
+            + (
+                f", plus {len(enabled_tools)} from the allowlist"
+                if enabled_tools
+                else ""
+            )
+            + (
+                f", minus the {len(disabled_tools)} in the denylist"
+                if disabled_tools
+                else ""
+            )
             + ".",
             file=sys.stderr,
         )
     elif enabled_tools:
-        print(f"Tool filter: allowlist of {len(enabled_tools)} tool(s).", file=sys.stderr)
+        print(
+            f"Tool filter: allowlist of {len(enabled_tools)} tool(s).", file=sys.stderr
+        )
     elif disabled_tools:
-        print(f"Tool filter: denylist of {len(disabled_tools)} tool(s).", file=sys.stderr)
+        print(
+            f"Tool filter: denylist of {len(disabled_tools)} tool(s).", file=sys.stderr
+        )
 
     # Register tools from all modules
     app = activity_management.register_tools(app)
@@ -894,14 +902,26 @@ def main():
         elif not http_auth.is_loopback(http_host):
             print(http_auth.exposure_warning(http_host, http_port), file=sys.stderr)
 
-        mode = " (stateless)" if stateless_http and transport == "streamable-http" else ""
+        mode = (
+            " (stateless)" if stateless_http and transport == "streamable-http" else ""
+        )
         print(
             f"Serving MCP over {transport}{mode} on {http_host}:{http_port}",
             file=sys.stderr,
         )
 
     # Run the MCP server
-    app.run(transport=transport)
+    if transport == "streamable-http":
+        app.run(
+            transport=transport,
+            host=http_host,
+            port=http_port,
+            stateless_http=stateless_http,
+        )
+    elif transport == "sse":
+        app.run(transport=transport, host=http_host, port=http_port)
+    else:
+        app.run(transport=transport)
 
 
 if __name__ == "__main__":

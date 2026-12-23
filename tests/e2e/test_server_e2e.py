@@ -102,13 +102,12 @@ async def test_get_activities_tool():
 
                     # Test the registered recent-activities tool.
                     result = await session.call_tool(
-                        "get_activities",
-                        arguments={"start": 0, "limit": 2}
+                        "get_activities", arguments={"start": 0, "limit": 2}
                     )
 
                     # Verify result
                     assert result is not None
-                    assert not result.isError, result.content
+                    assert not result.is_error, result.content
                     assert len(result.content) > 0
                     text = result.content[0].text
                     if text != "No activities found.":
@@ -118,7 +117,9 @@ async def test_get_activities_tool():
                     print(f"\nget_activities result preview:")
                     print(result.content[0].text[:500] + "...")
     except asyncio.TimeoutError:
-        pytest.fail("Tool execution timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "Tool execution timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -138,8 +139,7 @@ async def test_get_steps_data_tool():
                     today = datetime.now().strftime("%Y-%m-%d")
 
                     result = await session.call_tool(
-                        "get_steps_data",
-                        arguments={"date": today}
+                        "get_steps_data", arguments={"date": today}
                     )
 
                     # Verify result
@@ -150,7 +150,9 @@ async def test_get_steps_data_tool():
                     print(f"\nget_steps_data result preview:")
                     print(result.content[0].text[:500] + "...")
     except asyncio.TimeoutError:
-        pytest.fail("Tool execution timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "Tool execution timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -178,12 +180,16 @@ async def test_multiple_tools():
                     for tool_name, args in tools_to_test:
                         result = await session.call_tool(tool_name, arguments=args)
                         assert result is not None
-                        assert not result.isError, result.content
+                        assert not result.is_error, result.content
                         assert result.content
-                        assert not result.content[0].text.startswith("Error"), result.content
+                        assert not result.content[0].text.startswith("Error"), (
+                            result.content
+                        )
                         print(f"\n✓ {tool_name} succeeded")
     except asyncio.TimeoutError:
-        pytest.fail("Multiple tools test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "Multiple tools test timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -215,8 +221,12 @@ async def test_schedule_workouts_tool():
     if workout_ids_env and dates_env:
         ids = [int(wid.strip()) for wid in workout_ids_env.split(",")]
         dates = [d.strip() for d in dates_env.split(",")]
-        assert len(ids) == len(dates), "GARMIN_TEST_WORKOUT_IDS and GARMIN_TEST_SCHEDULE_DATES must have the same number of entries"
-        schedules = [{"workout_id": wid, "calendar_date": date} for wid, date in zip(ids, dates)]
+        assert len(ids) == len(dates), (
+            "GARMIN_TEST_WORKOUT_IDS and GARMIN_TEST_SCHEDULE_DATES must have the same number of entries"
+        )
+        schedules = [
+            {"workout_id": wid, "calendar_date": date} for wid, date in zip(ids, dates)
+        ]
     else:
         # Use a dummy schedule — expected to fail at the API level but the tool should handle it gracefully
         schedules = [
@@ -230,8 +240,7 @@ async def test_schedule_workouts_tool():
                     await session.initialize()
 
                     result = await session.call_tool(
-                        "schedule_workouts",
-                        arguments={"schedules": schedules}
+                        "schedule_workouts", arguments={"schedules": schedules}
                     )
 
                     assert result is not None
@@ -248,7 +257,9 @@ async def test_schedule_workouts_tool():
                     print(f"\nschedule_workout result:")
                     print(json.dumps(result_data, indent=2))
     except asyncio.TimeoutError:
-        pytest.fail("schedule_workout test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "schedule_workout test timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -271,18 +282,28 @@ async def test_upload_workouts_tool():
     minimal_workout = {
         "workoutName": "e2e Test Workout - DELETE ME",
         "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                "endConditionValue": 600.0,
-                "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-            }]
-        }]
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
+                        "endConditionValue": 600.0,
+                        "targetType": {
+                            "workoutTargetTypeId": 1,
+                            "workoutTargetTypeKey": "no.target",
+                        },
+                    }
+                ],
+            }
+        ],
     }
 
     try:
@@ -293,7 +314,7 @@ async def test_upload_workouts_tool():
 
                     result = await session.call_tool(
                         "upload_workouts",
-                        arguments={"workouts": [minimal_workout, minimal_workout]}
+                        arguments={"workouts": [minimal_workout, minimal_workout]},
                     )
 
                     assert result is not None
@@ -312,17 +333,20 @@ async def test_upload_workouts_tool():
 
                     # Clean up: delete any workouts that were successfully created
                     created_ids = [
-                        r["workout_id"] for r in result_data["results"]
+                        r["workout_id"]
+                        for r in result_data["results"]
                         if r.get("status") == "success" and r.get("workout_id")
                     ]
                     if created_ids:
                         await session.call_tool(
                             "delete_workouts",
-                            arguments={"workout_ids": created_ids, "confirm": True}
+                            arguments={"workout_ids": created_ids, "confirm": True},
                         )
                         print(f"\nCleaned up workout IDs: {created_ids}")
     except asyncio.TimeoutError:
-        pytest.fail("upload_workouts test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "upload_workouts test timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -350,8 +374,7 @@ async def test_delete_workouts_tool():
 
                     # Without confirm, the tool must preview only and not delete.
                     preview = await session.call_tool(
-                        "delete_workouts",
-                        arguments={"workout_ids": [0, 1]}
+                        "delete_workouts", arguments={"workout_ids": [0, 1]}
                     )
                     preview_data = json.loads(preview.content[0].text)
                     assert preview_data["status"] == "needs_confirmation"
@@ -360,7 +383,7 @@ async def test_delete_workouts_tool():
                     # Use dummy IDs — expected to fail at the API level but handled gracefully
                     result = await session.call_tool(
                         "delete_workouts",
-                        arguments={"workout_ids": [0, 1], "confirm": True}
+                        arguments={"workout_ids": [0, 1], "confirm": True},
                     )
 
                     assert result is not None
@@ -377,7 +400,9 @@ async def test_delete_workouts_tool():
                     print(f"\ndelete_workouts result:")
                     print(json.dumps(result_data, indent=2))
     except asyncio.TimeoutError:
-        pytest.fail("delete_workouts test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "delete_workouts test timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -400,18 +425,28 @@ async def test_schedule_workouts_inline_upload():
     inline_workout = {
         "workoutName": "e2e Inline Test - DELETE ME",
         "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-        "workoutSegments": [{
-            "segmentOrder": 1,
-            "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
-            "workoutSteps": [{
-                "type": "ExecutableStepDTO",
-                "stepOrder": 1,
-                "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
-                "endCondition": {"conditionTypeId": 2, "conditionTypeKey": "time"},
-                "endConditionValue": 600.0,
-                "targetType": {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target"},
-            }]
-        }]
+        "workoutSegments": [
+            {
+                "segmentOrder": 1,
+                "sportType": {"sportTypeId": 1, "sportTypeKey": "running"},
+                "workoutSteps": [
+                    {
+                        "type": "ExecutableStepDTO",
+                        "stepOrder": 1,
+                        "stepType": {"stepTypeId": 3, "stepTypeKey": "interval"},
+                        "endCondition": {
+                            "conditionTypeId": 2,
+                            "conditionTypeKey": "time",
+                        },
+                        "endConditionValue": 600.0,
+                        "targetType": {
+                            "workoutTargetTypeId": 1,
+                            "workoutTargetTypeKey": "no.target",
+                        },
+                    }
+                ],
+            }
+        ],
     }
 
     try:
@@ -420,10 +455,11 @@ async def test_schedule_workouts_inline_upload():
                 async with ClientSession(read, write) as session:
                     await session.initialize()
 
-                    schedules = [{"workout_data": inline_workout, "calendar_date": "2099-01-01"}]
+                    schedules = [
+                        {"workout_data": inline_workout, "calendar_date": "2099-01-01"}
+                    ]
                     result = await session.call_tool(
-                        "schedule_workouts",
-                        arguments={"schedules": schedules}
+                        "schedule_workouts", arguments={"schedules": schedules}
                     )
 
                     assert result is not None
@@ -441,17 +477,20 @@ async def test_schedule_workouts_inline_upload():
 
                     # Clean up: delete any workout that was created
                     created_ids = [
-                        r["workout_id"] for r in result_data["results"]
+                        r["workout_id"]
+                        for r in result_data["results"]
                         if r.get("workout_id")
                     ]
                     if created_ids:
                         await session.call_tool(
                             "delete_workouts",
-                            arguments={"workout_ids": created_ids, "confirm": True}
+                            arguments={"workout_ids": created_ids, "confirm": True},
                         )
                         print(f"\nCleaned up workout IDs: {created_ids}")
     except asyncio.TimeoutError:
-        pytest.fail("schedule_workouts inline upload test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "schedule_workouts inline upload test timed out - check your Garmin credentials and network"
+        )
 
 
 @pytest.mark.e2e
@@ -480,7 +519,7 @@ async def test_schedule_workouts_missing_required_fields():
                     # Neither workout_id nor workout_data — should fail gracefully
                     result = await session.call_tool(
                         "schedule_workouts",
-                        arguments={"schedules": [{"calendar_date": "2099-01-01"}]}
+                        arguments={"schedules": [{"calendar_date": "2099-01-01"}]},
                     )
 
                     assert result is not None
@@ -498,4 +537,6 @@ async def test_schedule_workouts_missing_required_fields():
                     print(f"\nschedule_workouts missing fields result:")
                     print(json.dumps(result_data, indent=2))
     except asyncio.TimeoutError:
-        pytest.fail("schedule_workouts missing fields test timed out - check your Garmin credentials and network")
+        pytest.fail(
+            "schedule_workouts missing fields test timed out - check your Garmin credentials and network"
+        )

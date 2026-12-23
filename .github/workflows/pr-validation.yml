@@ -17,18 +17,17 @@ jobs:
       with:
         enable-cache: true
 
+    - name: Install Task
+      uses: go-task/setup-task@v2
+
     - name: Set up Python
       run: uv python install 3.13
 
     - name: Install dependencies
-      run: uv sync
+      run: task sync
 
     - name: Run all tests with coverage
-      run: |
-        uv run pytest tests/integration tests/unit -v \
-          --tb=short \
-          --strict-markers \
-          --maxfail=5
+      run: task test -- -v --tb=short --strict-markers --maxfail=5
       timeout-minutes: 10
 
     - name: Check for test files

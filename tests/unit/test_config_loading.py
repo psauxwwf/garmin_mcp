@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer as FastMCP
 
 import garmin_mcp
 from garmin_mcp import init_api, load_credentials
@@ -72,11 +72,15 @@ def test_load_credentials_returns_none_when_unset(clean_env):
 
 
 @pytest.mark.parametrize("name", ["GARMIN_EMAIL", "GARMIN_PASSWORD"])
-def test_load_credentials_rejects_value_and_file_together(clean_env, monkeypatch, tmp_path, name):
+def test_load_credentials_rejects_value_and_file_together(
+    clean_env, monkeypatch, tmp_path, name
+):
     monkeypatch.setenv(name, "x")
     monkeypatch.setenv(f"{name}_FILE", str(tmp_path / "f"))
 
-    with pytest.raises(ValueError, match=f"Must only provide one of {name} and {name}_FILE"):
+    with pytest.raises(
+        ValueError, match=f"Must only provide one of {name} and {name}_FILE"
+    ):
         load_credentials()
 
 
@@ -130,7 +134,9 @@ def test_main_passes_credentials_read_at_startup(clean_env, monkeypatch, tmp_pat
 
 @patch("garmin_mcp.is_interactive_terminal", return_value=False)
 @patch("garmin_mcp.Garmin")
-def test_init_api_reads_token_settings_when_called(mock_garmin, _mock_terminal, monkeypatch, tmp_path):
+def test_init_api_reads_token_settings_when_called(
+    mock_garmin, _mock_terminal, monkeypatch, tmp_path
+):
     """GARMINTOKENS / GARMIN_IS_CN are read per call, so reconfiguring needs no reload."""
     mock_garmin.return_value.login.side_effect = FileNotFoundError
     token_dir = str(tmp_path / "tokens-set-after-import")
@@ -145,7 +151,9 @@ def test_init_api_reads_token_settings_when_called(mock_garmin, _mock_terminal, 
 
 @patch("garmin_mcp.is_interactive_terminal", return_value=False)
 @patch("garmin_mcp.Garmin")
-def test_init_api_explicit_token_settings_win(mock_garmin, _mock_terminal, monkeypatch, tmp_path):
+def test_init_api_explicit_token_settings_win(
+    mock_garmin, _mock_terminal, monkeypatch, tmp_path
+):
     mock_garmin.return_value.login.side_effect = FileNotFoundError
     monkeypatch.setenv("GARMINTOKENS", str(tmp_path / "from-env"))
     monkeypatch.setenv("GARMIN_IS_CN", "true")

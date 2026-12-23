@@ -10,13 +10,14 @@ Tests tools from:
 - womens_health (3 tools)
 Total: 26 tools. Recent activity listing is tested with activity_management.
 """
+
 import json
 import logging
 import requests
 
 import pytest
 from unittest.mock import Mock
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 from garminconnect import (
     GarminConnectAuthenticationError,
     GarminConnectConnectionError,
@@ -29,7 +30,7 @@ from garmin_mcp import (
     user_profile,
     data_management,
     gear_management,
-    womens_health
+    womens_health,
 )
 from tests.fixtures.garmin_responses import (
     MOCK_DEVICES,
@@ -83,8 +84,7 @@ async def test_get_device_settings_tool(app_with_devices, mock_garmin_client):
     """Test get_device_settings tool"""
     mock_garmin_client.get_device_settings.return_value = MOCK_DEVICE_SETTINGS
     result = await app_with_devices.call_tool(
-        "get_device_settings",
-        {"device_id": "abc123456789"}
+        "get_device_settings", {"device_id": "abc123456789"}
     )
     assert result is not None
     mock_garmin_client.get_device_settings.assert_called_once_with("abc123456789")
@@ -104,7 +104,9 @@ async def test_get_device_settings_default_device(app_with_devices, mock_garmin_
 
 
 @pytest.mark.asyncio
-async def test_get_device_settings_default_device_missing(app_with_devices, mock_garmin_client):
+async def test_get_device_settings_default_device_missing(
+    app_with_devices, mock_garmin_client
+):
     """When no last-used device exists, returns a clear error string."""
     mock_garmin_client.get_device_last_used.return_value = None
     result = await app_with_devices.call_tool("get_device_settings", {})
@@ -145,8 +147,7 @@ async def test_get_device_solar_data_tool(app_with_devices, mock_garmin_client):
     """Per-minute readings are summarised per day; an int deviceId (as get_devices returns it) is accepted"""
     mock_garmin_client.get_device_solar_data.return_value = MOCK_DEVICE_SOLAR_DATA
     result = await app_with_devices.call_tool(
-        "get_device_solar_data",
-        {"device_id": 123456789, "date": "2024-01-15"}
+        "get_device_solar_data", {"device_id": 123456789, "date": "2024-01-15"}
     )
     data = json.loads(result[0][0].text)
     assert data == {
@@ -161,18 +162,21 @@ async def test_get_device_solar_data_tool(app_with_devices, mock_garmin_client):
             }
         ],
     }
-    mock_garmin_client.get_device_solar_data.assert_called_once_with(123456789, "2024-01-15")
+    mock_garmin_client.get_device_solar_data.assert_called_once_with(
+        123456789, "2024-01-15"
+    )
 
 
 @pytest.mark.asyncio
-async def test_get_device_solar_data_non_solar_device(app_with_devices, mock_garmin_client):
+async def test_get_device_solar_data_non_solar_device(
+    app_with_devices, mock_garmin_client
+):
     """The library's error for a response without solar input maps to a friendly message"""
     mock_garmin_client.get_device_solar_data.side_effect = GarminConnectConnectionError(
         "No device solar input data received"
     )
     result = await app_with_devices.call_tool(
-        "get_device_solar_data",
-        {"device_id": "123456789", "date": "2024-01-15"}
+        "get_device_solar_data", {"device_id": "123456789", "date": "2024-01-15"}
     )
     text = result[0][0].text
     assert "may not have solar capabilities" in text
@@ -186,8 +190,7 @@ async def test_get_device_solar_data_other_error(app_with_devices, mock_garmin_c
         "API Error 500 - "
     )
     result = await app_with_devices.call_tool(
-        "get_device_solar_data",
-        {"device_id": "123456789", "date": "2024-01-15"}
+        "get_device_solar_data", {"device_id": "123456789", "date": "2024-01-15"}
     )
     assert result[0][0].text == "Error retrieving solar data: API Error 500 - "
 
@@ -197,19 +200,19 @@ async def test_get_device_alarms_tool(app_with_devices, mock_garmin_client):
     """Test get_device_alarms tool"""
     alarms = [{"alarmId": 1, "time": "07:00", "enabled": True}]
     mock_garmin_client.get_device_alarms.return_value = alarms
-    result = await app_with_devices.call_tool(
-        "get_device_alarms",
-        {}
-    )
+    result = await app_with_devices.call_tool("get_device_alarms", {})
     assert result is not None
     mock_garmin_client.get_device_alarms.assert_called_once()
 
 
 @pytest.mark.asyncio
-async def test_push_workout_to_device_explicit_device(app_with_devices, mock_garmin_client):
+async def test_push_workout_to_device_explicit_device(
+    app_with_devices, mock_garmin_client
+):
     """The workout is queued as a FIT message for the given device"""
     mock_garmin_client.get_workout_by_id.return_value = {
-        "workoutId": 123456, "workoutName": "Upper Body A"
+        "workoutId": 123456,
+        "workoutName": "Upper Body A",
     }
     mock_garmin_client.client.post.return_value = Mock(status_code=200)
 
@@ -224,20 +227,24 @@ async def test_push_workout_to_device_explicit_device(app_with_devices, mock_gar
     mock_garmin_client.get_device_last_used.assert_not_called()
     args, kwargs = mock_garmin_client.client.post.call_args
     assert args == ("connectapi", "device-service/devicemessage/messages")
-    assert kwargs["json"] == [{
-        "deviceId": 3456789012,
-        "messageUrl": "workout-service/workout/FIT/123456",
-        "messageType": "workouts",
-        "groupName": None,
-        "messageName": "Upper Body A",
-        "priority": 1,
-        "fileType": "FIT",
-        "metaDataId": 123456,
-    }]
+    assert kwargs["json"] == [
+        {
+            "deviceId": 3456789012,
+            "messageUrl": "workout-service/workout/FIT/123456",
+            "messageType": "workouts",
+            "groupName": None,
+            "messageName": "Upper Body A",
+            "priority": 1,
+            "fileType": "FIT",
+            "metaDataId": 123456,
+        }
+    ]
 
 
 @pytest.mark.asyncio
-async def test_push_workout_to_device_defaults_to_last_used(app_with_devices, mock_garmin_client):
+async def test_push_workout_to_device_defaults_to_last_used(
+    app_with_devices, mock_garmin_client
+):
     """Without device_id, the most recently used device is the target"""
     mock_garmin_client.get_device_last_used.return_value = MOCK_DEVICE_LAST_USED
     mock_garmin_client.get_workout_by_id.return_value = {"workoutName": "Easy Run"}
@@ -255,7 +262,9 @@ async def test_push_workout_to_device_defaults_to_last_used(app_with_devices, mo
 
 
 @pytest.mark.asyncio
-async def test_push_workout_to_device_no_default_device(app_with_devices, mock_garmin_client):
+async def test_push_workout_to_device_no_default_device(
+    app_with_devices, mock_garmin_client
+):
     """Nothing is sent when there is no device to default to"""
     mock_garmin_client.get_device_last_used.return_value = None
 
@@ -301,8 +310,7 @@ async def test_get_weigh_ins_tool(app_with_weight, mock_garmin_client):
     """Test get_weigh_ins tool"""
     mock_garmin_client.get_weigh_ins.return_value = MOCK_WEIGH_INS
     result = await app_with_weight.call_tool(
-        "get_weigh_ins",
-        {"start_date": "2024-01-08", "end_date": "2024-01-15"}
+        "get_weigh_ins", {"start_date": "2024-01-08", "end_date": "2024-01-15"}
     )
     assert result is not None
     mock_garmin_client.get_weigh_ins.assert_called_once_with("2024-01-08", "2024-01-15")
@@ -333,8 +341,7 @@ async def test_get_daily_weigh_ins_tool(app_with_weight, mock_garmin_client):
     """Test get_daily_weigh_ins tool"""
     mock_garmin_client.get_daily_weigh_ins.return_value = MOCK_DAILY_WEIGH_INS
     result = await app_with_weight.call_tool(
-        "get_daily_weigh_ins",
-        {"date": "2024-01-15"}
+        "get_daily_weigh_ins", {"date": "2024-01-15"}
     )
     assert result is not None
     mock_garmin_client.get_daily_weigh_ins.assert_called_once_with("2024-01-15")
@@ -346,11 +353,12 @@ async def test_delete_weigh_ins_tool(app_with_weight, mock_garmin_client):
     # API returns count of deleted entries
     mock_garmin_client.delete_weigh_ins.return_value = 1
     result = await app_with_weight.call_tool(
-        "delete_weigh_ins",
-        {"date": "2024-01-15", "delete_all": True, "confirm": True}
+        "delete_weigh_ins", {"date": "2024-01-15", "delete_all": True, "confirm": True}
     )
     assert result is not None
-    mock_garmin_client.delete_weigh_ins.assert_called_once_with("2024-01-15", delete_all=True)
+    mock_garmin_client.delete_weigh_ins.assert_called_once_with(
+        "2024-01-15", delete_all=True
+    )
 
 
 @pytest.mark.asyncio
@@ -359,8 +367,7 @@ async def test_delete_weigh_ins_nothing_found(app_with_weight, mock_garmin_clien
     weigh-ins -- that must not be reported as a successful delete."""
     mock_garmin_client.delete_weigh_ins.return_value = None
     result = await app_with_weight.call_tool(
-        "delete_weigh_ins",
-        {"date": "2024-01-15", "confirm": True}
+        "delete_weigh_ins", {"date": "2024-01-15", "confirm": True}
     )
     data = json.loads(result[0][0].text)
     assert data["status"] == "nothing_deleted"
@@ -369,28 +376,40 @@ async def test_delete_weigh_ins_nothing_found(app_with_weight, mock_garmin_clien
 
 
 @pytest.mark.asyncio
-async def test_delete_weigh_ins_several_without_delete_all(app_with_weight, mock_garmin_client):
+async def test_delete_weigh_ins_several_without_delete_all(
+    app_with_weight, mock_garmin_client
+):
     """garminconnect also returns None, deleting nothing, when the day has
     several weigh-ins and delete_all is false."""
     mock_garmin_client.delete_weigh_ins.return_value = None
     result = await app_with_weight.call_tool(
-        "delete_weigh_ins",
-        {"date": "2024-01-15", "delete_all": False, "confirm": True}
+        "delete_weigh_ins", {"date": "2024-01-15", "delete_all": False, "confirm": True}
     )
     data = json.loads(result[0][0].text)
     assert data["status"] == "nothing_deleted"
     assert data["deleted_count"] == 0
     assert "delete_all=true" in data["message"]
-    mock_garmin_client.delete_weigh_ins.assert_called_once_with("2024-01-15", delete_all=False)
+    mock_garmin_client.delete_weigh_ins.assert_called_once_with(
+        "2024-01-15", delete_all=False
+    )
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("count", [1, 2])
-async def test_delete_weigh_ins_previews_before_deleting(app_with_weight, mock_garmin_client, count):
-    mock_garmin_client.get_daily_weigh_ins.return_value = {"dateWeightList": [
-        {"samplePk": i, "weight": 70000 + i * 100, "sourceType": "MANUAL", "timestampGMT": 1705316400000 + i}
-        for i in range(count)
-    ]}
+async def test_delete_weigh_ins_previews_before_deleting(
+    app_with_weight, mock_garmin_client, count
+):
+    mock_garmin_client.get_daily_weigh_ins.return_value = {
+        "dateWeightList": [
+            {
+                "samplePk": i,
+                "weight": 70000 + i * 100,
+                "sourceType": "MANUAL",
+                "timestampGMT": 1705316400000 + i,
+            }
+            for i in range(count)
+        ]
+    }
     mock_garmin_client.delete_weigh_ins.return_value = count
 
     result = await app_with_weight.call_tool("delete_weigh_ins", {"date": "2024-01-15"})
@@ -406,8 +425,12 @@ async def test_delete_weigh_ins_previews_before_deleting(app_with_weight, mock_g
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("weight_list", [None, []])
-async def test_delete_weigh_ins_preview_empty_day_does_not_delete(app_with_weight, mock_garmin_client, weight_list):
-    mock_garmin_client.get_daily_weigh_ins.return_value = {"dateWeightList": weight_list}
+async def test_delete_weigh_ins_preview_empty_day_does_not_delete(
+    app_with_weight, mock_garmin_client, weight_list
+):
+    mock_garmin_client.get_daily_weigh_ins.return_value = {
+        "dateWeightList": weight_list
+    }
     mock_garmin_client.delete_weigh_ins.return_value = None
 
     result = await app_with_weight.call_tool("delete_weigh_ins", {"date": "2024-01-15"})
@@ -419,11 +442,17 @@ async def test_delete_weigh_ins_preview_empty_day_does_not_delete(app_with_weigh
 
 
 @pytest.mark.asyncio
-async def test_delete_weigh_ins_preview_respects_delete_all_false(app_with_weight, mock_garmin_client):
-    mock_garmin_client.get_daily_weigh_ins.return_value = {"dateWeightList": [{"weight": 70000}, {"weight": 70100}]}
+async def test_delete_weigh_ins_preview_respects_delete_all_false(
+    app_with_weight, mock_garmin_client
+):
+    mock_garmin_client.get_daily_weigh_ins.return_value = {
+        "dateWeightList": [{"weight": 70000}, {"weight": 70100}]
+    }
     mock_garmin_client.delete_weigh_ins.return_value = None
 
-    result = await app_with_weight.call_tool("delete_weigh_ins", {"date": "2024-01-15", "delete_all": False})
+    result = await app_with_weight.call_tool(
+        "delete_weigh_ins", {"date": "2024-01-15", "delete_all": False}
+    )
 
     data = json.loads(result[0][0].text)
     assert data["status"] == "nothing_deleted"
@@ -432,8 +461,12 @@ async def test_delete_weigh_ins_preview_respects_delete_all_false(app_with_weigh
 
 
 @pytest.mark.asyncio
-async def test_delete_weigh_ins_preview_failure_never_deletes(app_with_weight, mock_garmin_client):
-    mock_garmin_client.get_daily_weigh_ins.side_effect = GarminConnectConnectionError("API Error 401")
+async def test_delete_weigh_ins_preview_failure_never_deletes(
+    app_with_weight, mock_garmin_client
+):
+    mock_garmin_client.get_daily_weigh_ins.side_effect = GarminConnectConnectionError(
+        "API Error 401"
+    )
 
     result = await app_with_weight.call_tool("delete_weigh_ins", {"date": "2024-01-15"})
 
@@ -443,12 +476,16 @@ async def test_delete_weigh_ins_preview_failure_never_deletes(app_with_weight, m
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool_name", ["add_weigh_in", "add_weigh_in_with_timestamps"])
-async def test_add_weigh_in_accepts_documented_lb_alias(app_with_weight, mock_garmin_client, tool_name):
+async def test_add_weigh_in_accepts_documented_lb_alias(
+    app_with_weight, mock_garmin_client, tool_name
+):
     method = getattr(mock_garmin_client, tool_name)
     method.return_value = {}
     arguments = {"weight": 155, "unit_key": "lb"}
     if tool_name.endswith("timestamps"):
-        arguments.update(date_timestamp="2024-01-15T07:30:00", gmt_timestamp="2024-01-15T15:30:00")
+        arguments.update(
+            date_timestamp="2024-01-15T07:30:00", gmt_timestamp="2024-01-15T15:30:00"
+        )
 
     result = await app_with_weight.call_tool(tool_name, arguments)
 
@@ -462,8 +499,7 @@ async def test_add_weigh_in_tool(app_with_weight, mock_garmin_client):
     add_response = {"status": "success", "weightPk": 12346}
     mock_garmin_client.add_weigh_in.return_value = add_response
     result = await app_with_weight.call_tool(
-        "add_weigh_in",
-        {"weight": 70.5, "unit_key": "kg"}
+        "add_weigh_in", {"weight": 70.5, "unit_key": "kg"}
     )
     assert result is not None
     mock_garmin_client.add_weigh_in.assert_called_once_with(weight=70.5, unitKey="kg")
@@ -475,8 +511,7 @@ async def test_add_weigh_in_with_timestamps_tool(app_with_weight, mock_garmin_cl
     add_response = {"status": "success", "weightPk": 12347}
     mock_garmin_client.add_weigh_in_with_timestamps.return_value = add_response
     result = await app_with_weight.call_tool(
-        "add_weigh_in_with_timestamps",
-        {"weight": 70.5, "unit_key": "kg"}
+        "add_weigh_in_with_timestamps", {"weight": 70.5, "unit_key": "kg"}
     )
     assert result is not None
     # Note: function has optional date_timestamp and gmt_timestamp parameters
@@ -492,7 +527,7 @@ async def test_add_weigh_in_with_timestamps_keeps_given_local_timestamp(
     mock_garmin_client.add_weigh_in_with_timestamps.return_value = {}
     result = await app_with_weight.call_tool(
         "add_weigh_in_with_timestamps",
-        {"weight": 70.5, "unit_key": "kg", "date_timestamp": "2024-01-15T07:30:00"}
+        {"weight": 70.5, "unit_key": "kg", "date_timestamp": "2024-01-15T07:30:00"},
     )
     data = json.loads(result[0][0].text)
     assert data["status"] == "success"
@@ -516,7 +551,7 @@ async def test_add_weigh_in_with_timestamps_passes_both_timestamps(
             "weight": 70.5,
             "date_timestamp": "2024-01-15T07:30:00",
             "gmt_timestamp": "2024-01-15T15:30:00",
-        }
+        },
     )
     mock_garmin_client.add_weigh_in_with_timestamps.assert_called_once_with(
         weight=70.5,
@@ -534,7 +569,7 @@ async def test_add_weigh_in_with_timestamps_requires_local_with_gmt(
     the current local time, so the tool refuses instead of guessing the day."""
     result = await app_with_weight.call_tool(
         "add_weigh_in_with_timestamps",
-        {"weight": 70.5, "gmt_timestamp": "2024-01-15T15:30:00"}
+        {"weight": 70.5, "gmt_timestamp": "2024-01-15T15:30:00"},
     )
     assert "date_timestamp is required" in result[0][0].text
     mock_garmin_client.add_weigh_in_with_timestamps.assert_not_called()
@@ -620,14 +655,20 @@ HEART_RATE_ZONES = [
 
 
 @pytest.mark.asyncio
-async def test_get_heart_rate_zones_for_sport(app_with_user_profile, mock_garmin_client):
+async def test_get_heart_rate_zones_for_sport(
+    app_with_user_profile, mock_garmin_client
+):
     mock_garmin_client.connectapi.return_value = HEART_RATE_ZONES
 
-    result = await app_with_user_profile.call_tool("get_heart_rate_zones", {"sport": "cycling"})
+    result = await app_with_user_profile.call_tool(
+        "get_heart_rate_zones", {"sport": "cycling"}
+    )
 
     data = json.loads(result[0][0].text)
     assert data == HEART_RATE_ZONES[1]
-    mock_garmin_client.connectapi.assert_called_once_with("/biometric-service/heartRateZones")
+    mock_garmin_client.connectapi.assert_called_once_with(
+        "/biometric-service/heartRateZones"
+    )
 
 
 @pytest.mark.asyncio
@@ -645,7 +686,10 @@ async def test_set_heart_rate_zones_custom_cycling_read_modify_write(
         "zone4Floor": 170,
         "zone5Floor": 188,
     }
-    mock_garmin_client.connectapi.side_effect = [HEART_RATE_ZONES, [HEART_RATE_ZONES[0], confirmed]]
+    mock_garmin_client.connectapi.side_effect = [
+        HEART_RATE_ZONES,
+        [HEART_RATE_ZONES[0], confirmed],
+    ]
 
     result = await app_with_user_profile.call_tool(
         "set_heart_rate_zones",
@@ -678,7 +722,10 @@ async def test_set_heart_rate_zones_partial_update_preserves_other_fields(
     app_with_user_profile, mock_garmin_client
 ):
     confirmed = {**HEART_RATE_ZONES[1], "maxHeartRateUsed": 204}
-    mock_garmin_client.connectapi.side_effect = [HEART_RATE_ZONES, [HEART_RATE_ZONES[0], confirmed]]
+    mock_garmin_client.connectapi.side_effect = [
+        HEART_RATE_ZONES,
+        [HEART_RATE_ZONES[0], confirmed],
+    ]
 
     result = await app_with_user_profile.call_tool(
         "set_heart_rate_zones", {"sport": "cycling", "max_hr": 204}
@@ -695,11 +742,18 @@ async def test_set_heart_rate_zones_partial_update_preserves_other_fields(
     "arguments,error",
     [
         (
-            {"calculation_method": "custom_bpm", "zone_boundaries": [100, 150, 140, 170, 188]},
+            {
+                "calculation_method": "custom_bpm",
+                "zone_boundaries": [100, 150, 140, 170, 188],
+            },
             "strictly monotonically increasing",
         ),
         (
-            {"max_hr": 180, "calculation_method": "custom_bpm", "zone_boundaries": [100, 136, 150, 170, 188]},
+            {
+                "max_hr": 180,
+                "calculation_method": "custom_bpm",
+                "zone_boundaries": [100, 136, 150, 170, 188],
+            },
             "must not exceed max_hr",
         ),
         (
@@ -750,8 +804,12 @@ async def test_set_heart_rate_zones_new_sport_inherits_default(
 
 
 @pytest.mark.asyncio
-async def test_set_heart_rate_zones_requires_an_update(app_with_user_profile, mock_garmin_client):
-    result = await app_with_user_profile.call_tool("set_heart_rate_zones", {"sport": "cycling"})
+async def test_set_heart_rate_zones_requires_an_update(
+    app_with_user_profile, mock_garmin_client
+):
+    result = await app_with_user_profile.call_tool(
+        "set_heart_rate_zones", {"sport": "cycling"}
+    )
 
     assert "No fields to update" in result[0][0].text
     mock_garmin_client.connectapi.assert_not_called()
@@ -768,7 +826,9 @@ def app_with_data_management(mock_garmin_client):
 
 
 @pytest.mark.asyncio
-async def test_add_body_composition_tool(app_with_data_management, mock_garmin_client, monkeypatch):
+async def test_add_body_composition_tool(
+    app_with_data_management, mock_garmin_client, monkeypatch
+):
     """Test add_body_composition tool"""
     from datetime import datetime, timezone
 
@@ -777,12 +837,14 @@ async def test_add_body_composition_tool(app_with_data_management, mock_garmin_c
     mock_garmin_client.add_body_composition.return_value = add_response
     result = await app_with_data_management.call_tool(
         "add_body_composition",
-        {"date": "2024-01-15", "weight": 70.0, "percent_fat": 15.0}
+        {"date": "2024-01-15", "weight": 70.0, "percent_fat": 15.0},
     )
     assert result is not None
     # A date alone represents noon UTC when GARMIN_TZ is not set. The FIT
     # library requires the same instant expressed as a host-local naive time.
-    host_time = datetime(2024, 1, 15, 12, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+    host_time = (
+        datetime(2024, 1, 15, 12, tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+    )
     mock_garmin_client.add_body_composition.assert_called_once_with(
         host_time.isoformat(timespec="seconds"),
         weight=70.0,
@@ -796,21 +858,28 @@ async def test_add_body_composition_tool(app_with_data_management, mock_garmin_c
         physique_rating=None,
         metabolic_age=None,
         visceral_fat_rating=None,
-        bmi=None
+        bmi=None,
     )
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("field", ["weight", "visceral_fat_mass", "bone_mass", "muscle_mass"])
+@pytest.mark.parametrize(
+    "field", ["weight", "visceral_fat_mass", "bone_mass", "muscle_mass"]
+)
 @pytest.mark.parametrize("value", [700, 655.35, -1, float("inf")])
 async def test_body_composition_rejects_unencodable_mass_in_kg(
     app_with_data_management, mock_garmin_client, field, value
 ):
     mock_garmin_client.add_body_composition.return_value = {}
 
-    result = await app_with_data_management.call_tool("add_body_composition", {
-        "date": "2024-01-15", "weight": 70, field: value,
-    })
+    result = await app_with_data_management.call_tool(
+        "add_body_composition",
+        {
+            "date": "2024-01-15",
+            "weight": 70,
+            field: value,
+        },
+    )
 
     assert field in result[0][0].text
     assert "kg" in result[0][0].text
@@ -819,18 +888,30 @@ async def test_body_composition_rejects_unencodable_mass_in_kg(
 
 
 @pytest.mark.asyncio
-async def test_body_composition_documents_mass_and_energy_units(app_with_data_management):
-    tool = next(t for t in await app_with_data_management.list_tools() if t.name == "add_body_composition")
+async def test_body_composition_documents_mass_and_energy_units(
+    app_with_data_management,
+):
+    tool = next(
+        t
+        for t in await app_with_data_management.list_tools()
+        if t.name == "add_body_composition"
+    )
     for field in ["visceral_fat_mass", "bone_mass", "muscle_mass"]:
-        line = next(line for line in tool.description.splitlines() if f"{field}:" in line)
+        line = next(
+            line for line in tool.description.splitlines() if f"{field}:" in line
+        )
         assert "kg" in line
     for field in ["basal_met", "active_met"]:
-        line = next(line for line in tool.description.splitlines() if f"{field}:" in line)
+        line = next(
+            line for line in tool.description.splitlines() if f"{field}:" in line
+        )
         assert "kcal/day" in line
 
 
 @pytest.mark.asyncio
-async def test_set_blood_pressure_tool(app_with_data_management, mock_garmin_client, monkeypatch):
+async def test_set_blood_pressure_tool(
+    app_with_data_management, mock_garmin_client, monkeypatch
+):
     """Test set_blood_pressure tool"""
     from datetime import datetime, timezone
 
@@ -839,8 +920,7 @@ async def test_set_blood_pressure_tool(app_with_data_management, mock_garmin_cli
     add_response = {"status": "success", "message": "Blood pressure added"}
     mock_garmin_client.set_blood_pressure.return_value = add_response
     result = await app_with_data_management.call_tool(
-        "set_blood_pressure",
-        {"systolic": 120, "diastolic": 80, "pulse": 65}
+        "set_blood_pressure", {"systolic": 120, "diastolic": 80, "pulse": 65}
     )
     assert result is not None
     after = datetime.now(timezone.utc).replace(microsecond=0)
@@ -860,13 +940,11 @@ async def test_add_hydration_data_tool(app_with_data_management, mock_garmin_cli
     mock_garmin_client.add_hydration_data.return_value = add_response
     result = await app_with_data_management.call_tool(
         "add_hydration_data",
-        {"value_in_ml": 500, "cdate": "2024-01-15", "timestamp": "2024-01-15T10:00:00"}
+        {"value_in_ml": 500, "cdate": "2024-01-15", "timestamp": "2024-01-15T10:00:00"},
     )
     assert result is not None
     mock_garmin_client.add_hydration_data.assert_called_once_with(
-        value_in_ml=500,
-        cdate="2024-01-15",
-        timestamp="2024-01-15T10:00:00"
+        value_in_ml=500, cdate="2024-01-15", timestamp="2024-01-15T10:00:00"
     )
 
 
@@ -903,10 +981,10 @@ async def test_get_gear_tool(app_with_gear, mock_garmin_client):
     assert gear_by_uuid["6f27ed27397749ac9f6f450e039c2424"]["notes"] is None
     # Verify the chain of API calls
     mock_garmin_client.get_device_last_used.assert_called_once()
-    mock_garmin_client.get_gear.assert_called_once_with(80653452)  # from MOCK_DEVICE_LAST_USED
-    mock_garmin_client.connectapi.assert_called_once_with(
-        "/gear-service/gear/v2/list"
-    )
+    mock_garmin_client.get_gear.assert_called_once_with(
+        80653452
+    )  # from MOCK_DEVICE_LAST_USED
+    mock_garmin_client.connectapi.assert_called_once_with("/gear-service/gear/v2/list")
     mock_garmin_client.get_gear_defaults.assert_called_once_with(80653452)
 
 
@@ -920,12 +998,14 @@ async def test_get_gear_preserves_activity_count_when_distance_is_null(
     mock_garmin_client.connectapi.return_value = []
     mock_garmin_client.get_gear_defaults.return_value = []
     mock_garmin_client.get_gear_stats.return_value = {
-        "totalActivities": total_activities, "totalDistance": None,
+        "totalActivities": total_activities,
+        "totalDistance": None,
     }
     result = await app_with_gear.call_tool("get_gear", {})
     gear = json.loads(result[0][0].text)["gear"][0]
     assert gear["stats"] == {
-        "total_activities": total_activities, "total_distance_km": None,
+        "total_activities": total_activities,
+        "total_distance_km": None,
     }
 
 
@@ -1024,9 +1104,7 @@ async def test_get_gear_tool_preserves_empty_and_null_notes(
 
 
 @pytest.mark.asyncio
-async def test_get_gear_tool_without_stats(
-    app_with_gear, mock_garmin_client, caplog
-):
+async def test_get_gear_tool_without_stats(app_with_gear, mock_garmin_client, caplog):
     """Test get_gear tool with include_stats=False"""
     mock_garmin_client.get_device_last_used.return_value = MOCK_DEVICE_LAST_USED
     mock_garmin_client.get_gear.return_value = MOCK_GEAR
@@ -1051,11 +1129,12 @@ async def test_add_gear_to_activity_tool(app_with_gear, mock_garmin_client):
     """Test add_gear_to_activity tool"""
     mock_garmin_client.add_gear_to_activity.return_value = {}
     result = await app_with_gear.call_tool(
-        "add_gear_to_activity",
-        {"activity_id": 12345678901, "gear_uuid": "abc123"}
+        "add_gear_to_activity", {"activity_id": 12345678901, "gear_uuid": "abc123"}
     )
     assert result is not None
-    mock_garmin_client.add_gear_to_activity.assert_called_once_with("abc123", 12345678901)
+    mock_garmin_client.add_gear_to_activity.assert_called_once_with(
+        "abc123", 12345678901
+    )
 
 
 @pytest.mark.asyncio
@@ -1083,11 +1162,12 @@ async def test_remove_gear_from_activity_tool(app_with_gear, mock_garmin_client)
     """Test remove_gear_from_activity tool"""
     mock_garmin_client.remove_gear_from_activity.return_value = {}
     result = await app_with_gear.call_tool(
-        "remove_gear_from_activity",
-        {"activity_id": 12345678901, "gear_uuid": "abc123"}
+        "remove_gear_from_activity", {"activity_id": 12345678901, "gear_uuid": "abc123"}
     )
     assert result is not None
-    mock_garmin_client.remove_gear_from_activity.assert_called_once_with("abc123", 12345678901)
+    mock_garmin_client.remove_gear_from_activity.assert_called_once_with(
+        "abc123", 12345678901
+    )
 
 
 @pytest.mark.asyncio
@@ -1095,8 +1175,10 @@ async def test_remove_gear_from_activity_missing_gear_is_unavailable(
     app_with_gear, mock_garmin_client
 ):
     """Test remove_gear_from_activity reports missing gear as unavailable data"""
-    mock_garmin_client.remove_gear_from_activity.side_effect = GarminConnectConnectionError(
-        "API Error 404 - Gear with uuid: missing doesn't exist."
+    mock_garmin_client.remove_gear_from_activity.side_effect = (
+        GarminConnectConnectionError(
+            "API Error 404 - Gear with uuid: missing doesn't exist."
+        )
     )
 
     result = await app_with_gear.call_tool(
@@ -1131,32 +1213,39 @@ async def test_get_pregnancy_summary_tool(app_with_womens_health, mock_garmin_cl
 
 
 @pytest.mark.asyncio
-async def test_get_menstrual_data_for_date_tool(app_with_womens_health, mock_garmin_client):
+async def test_get_menstrual_data_for_date_tool(
+    app_with_womens_health, mock_garmin_client
+):
     """Test get_menstrual_data_for_date tool"""
     mock_garmin_client.get_menstrual_data_for_date.return_value = MOCK_MENSTRUAL_DATA
     result = await app_with_womens_health.call_tool(
-        "get_menstrual_data_for_date",
-        {"date": "2024-01-15"}
+        "get_menstrual_data_for_date", {"date": "2024-01-15"}
     )
     assert result is not None
     mock_garmin_client.get_menstrual_data_for_date.assert_called_once_with("2024-01-15")
 
 
 @pytest.mark.asyncio
-async def test_get_menstrual_calendar_data_tool(app_with_womens_health, mock_garmin_client):
+async def test_get_menstrual_calendar_data_tool(
+    app_with_womens_health, mock_garmin_client
+):
     """Test get_menstrual_calendar_data tool"""
     calendar_data = [MOCK_MENSTRUAL_DATA]
     mock_garmin_client.get_menstrual_calendar_data.return_value = calendar_data
     result = await app_with_womens_health.call_tool(
         "get_menstrual_calendar_data",
-        {"start_date": "2024-01-01", "end_date": "2024-01-31"}
+        {"start_date": "2024-01-01", "end_date": "2024-01-31"},
     )
     assert result is not None
-    mock_garmin_client.get_menstrual_calendar_data.assert_called_once_with("2024-01-01", "2024-01-31")
+    mock_garmin_client.get_menstrual_calendar_data.assert_called_once_with(
+        "2024-01-01", "2024-01-31"
+    )
 
 
 @pytest.mark.asyncio
-async def test_get_menstrual_calendar_data_chunking(app_with_womens_health, mock_garmin_client):
+async def test_get_menstrual_calendar_data_chunking(
+    app_with_womens_health, mock_garmin_client
+):
     """Range >92 days is split into 92-day windows and stitched."""
     second_chunk = {
         **MOCK_MENSTRUAL_DATA,
@@ -1184,11 +1273,14 @@ async def test_get_menstrual_calendar_data_chunking(app_with_womens_health, mock
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("readback", [
-    GarminConnectTooManyRequestsError("rate limited"),
-    ValueError("Garmin returned an unexpected heart-rate-zone response"),
-    [],
-])
+@pytest.mark.parametrize(
+    "readback",
+    [
+        GarminConnectTooManyRequestsError("rate limited"),
+        ValueError("Garmin returned an unexpected heart-rate-zone response"),
+        [],
+    ],
+)
 async def test_heart_rate_zone_update_reports_committed_when_confirmation_fails(
     app_with_user_profile, mock_garmin_client, readback
 ):
@@ -1207,11 +1299,14 @@ async def test_heart_rate_zone_update_reports_committed_when_confirmation_fails(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("error, committed", [
-    (GarminConnectConnectionError("API Error 503 - gateway failed"), "unknown"),
-    (requests.exceptions.ReadTimeout("response timed out"), "unknown"),
-    (GarminConnectConnectionError("API Error 400 - invalid profile"), False),
-])
+@pytest.mark.parametrize(
+    "error, committed",
+    [
+        (GarminConnectConnectionError("API Error 503 - gateway failed"), "unknown"),
+        (requests.exceptions.ReadTimeout("response timed out"), "unknown"),
+        (GarminConnectConnectionError("API Error 400 - invalid profile"), False),
+    ],
+)
 async def test_heart_rate_zone_update_tracks_failed_write(
     app_with_user_profile, mock_garmin_client, error, committed
 ):
@@ -1233,7 +1328,9 @@ async def test_heart_rate_zone_update_tracks_failed_write(
 async def test_heart_rate_zone_update_lookup_failure_reports_no_write(
     app_with_user_profile, mock_garmin_client
 ):
-    mock_garmin_client.connectapi.side_effect = GarminConnectAuthenticationError("expired token")
+    mock_garmin_client.connectapi.side_effect = GarminConnectAuthenticationError(
+        "expired token"
+    )
     result = await app_with_user_profile.call_tool(
         "set_heart_rate_zones", {"sport": "cycling", "max_hr": 204}
     )
@@ -1251,14 +1348,20 @@ async def test_menstrual_calendar_deduplicates_cycles_crossing_chunk_seam(
     before = {"cycleId": 1, "startDate": "2026-02-20"}
     spanning = {"cycleId": 2, "startDate": "2026-03-20", "endDate": "2026-04-16"}
     after = {"cycleId": 3, "startDate": "2026-04-17"}
-    wrap = (lambda items: {"cycleSummaries": items}) if dict_shape else (lambda items: items)
+    wrap = (
+        (lambda items: {"cycleSummaries": items})
+        if dict_shape
+        else (lambda items: items)
+    )
     mock_garmin_client.get_menstrual_calendar_data.side_effect = [
-        wrap([before, spanning]), wrap([dict(reversed(list(spanning.items()))), after])
+        wrap([before, spanning]),
+        wrap([dict(reversed(list(spanning.items()))), after]),
     ]
 
-    result = await app_with_womens_health.call_tool("get_menstrual_calendar_data", {
-        "start_date": "2026-01-01", "end_date": "2026-06-30"
-    })
+    result = await app_with_womens_health.call_tool(
+        "get_menstrual_calendar_data",
+        {"start_date": "2026-01-01", "end_date": "2026-06-30"},
+    )
 
     assert json.loads(result[0][0].text) == wrap([before, spanning, after])
     assert mock_garmin_client.get_menstrual_calendar_data.call_count == 2

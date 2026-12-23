@@ -3,12 +3,12 @@
 import asyncio
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from tests.mcp_helpers import FastMCP
 
 import garmin_mcp
 from garmin_mcp import tool_profiles
 from garmin_mcp.tool_profiles import TOOL_PROFILES, resolve_tool_profile
-from scripts.generate_dxt_tools import MODULES
+from tests.mcp_helpers import MODULES
 
 
 def _registered_tool_names():
@@ -25,7 +25,9 @@ def test_every_profile_name_is_a_registered_tool():
     for name, tools in TOOL_PROFILES.items():
         if tools is None:
             continue
-        assert tools <= registered, f"profile {name!r} lists unknown tools: {sorted(tools - registered)}"
+        assert tools <= registered, (
+            f"profile {name!r} lists unknown tools: {sorted(tools - registered)}"
+        )
 
 
 def test_profiles_are_narrower_than_all_and_include_core():
@@ -65,7 +67,10 @@ def test_unknown_profile_fails_loudly_with_known_names():
 
     message = str(exc_info.value)
     assert "Unknown GARMIN_TOOL_PROFILE 'helth'" in message
-    assert "Known profiles: activities, all, health, minimal, nutrition, training, workouts" in message
+    assert (
+        "Known profiles: activities, all, health, minimal, nutrition, training, workouts"
+        in message
+    )
 
 
 def test_separators_without_names_are_rejected():

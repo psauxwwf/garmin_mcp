@@ -229,8 +229,8 @@ def annotations_for(name: str) -> ToolAnnotations | None:
         return None
 
     return ToolAnnotations(
-        readOnlyHint=read_only,
-        destructiveHint=destructive,
-        idempotentHint=name in IDEMPOTENT_TOOLS if not read_only else None,
-        openWorldHint=name not in LOCAL_ONLY_TOOLS,
+        read_only_hint=read_only,
+        destructive_hint=destructive,
+        idempotent_hint=name in IDEMPOTENT_TOOLS if not read_only else None,
+        open_world_hint=name not in LOCAL_ONLY_TOOLS,
     )

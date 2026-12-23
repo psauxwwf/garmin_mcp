@@ -5,12 +5,12 @@ Garmin account, and they only skip themselves when ~/.garminconnect is missing.
 """
 
 import ast
-import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from tests.mcp_helpers import registered_tools
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -22,20 +22,26 @@ def _server_test_ast():
 
 @pytest.mark.asyncio
 async def test_live_server_test_tool_names_are_registered_offline():
-    generator = runpy.run_path(str(REPO_ROOT / "scripts/generate_dxt_tools.py"))
-    registered = {tool["name"] for tool in await generator["_collect_tools"]()}
+    registered = {tool.name for tool in await registered_tools()}
     requested = set()
     for node in ast.walk(_server_test_ast()):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "call_tool" and node.args
-                and isinstance(node.args[0], ast.Constant)):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "call_tool"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+        ):
             requested.add(node.args[0].value)
-        elif (isinstance(node, ast.Assign)
-                and any(isinstance(target, ast.Name) and target.id == "tools_to_test"
-                        for target in node.targets)):
+        elif isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "tools_to_test"
+            for target in node.targets
+        ):
             requested.update(item.elts[0].value for item in node.value.elts)
     assert requested
-    assert requested <= registered, f"Live tests request unknown tools: {requested - registered}"
+    assert requested <= registered, (
+        f"Live tests request unknown tools: {requested - registered}"
+    )
 
 
 def test_live_server_tests_do_not_suppress_tool_assertions():
@@ -44,20 +50,34 @@ def test_live_server_tests_do_not_suppress_tool_assertions():
             continue
         catches_all = any(
             handler.type is None
-            or isinstance(handler.type, ast.Name) and handler.type.id == "Exception"
+            or isinstance(handler.type, ast.Name)
+            and handler.type.id == "Exception"
             for handler in node.handlers
         )
         invokes_tool = any(
-            isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Attribute)
             and child.func.attr == "call_tool"
-            for statement in node.body for child in ast.walk(statement)
+            for statement in node.body
+            for child in ast.walk(statement)
         )
-        assert not (catches_all and invokes_tool), "Live tests must propagate failed tool assertions"
+        assert not (catches_all and invokes_tool), (
+            "Live tests must propagate failed tool assertions"
+        )
 
 
 def _collect(*args: str) -> list[str]:
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-qq", "-p", "no:cacheprovider", *args],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-qq",
+            "-p",
+            "no:cacheprovider",
+            *args,
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -71,7 +91,9 @@ def test_plain_pytest_deselects_e2e_tests() -> None:
     node_ids = _collect()
 
     assert node_ids, "expected the default run to collect unit/integration tests"
-    live = [n for n in node_ids if not n.startswith(("tests/unit/", "tests/integration/"))]
+    live = [
+        n for n in node_ids if not n.startswith(("tests/unit/", "tests/integration/"))
+    ]
     assert live == []
 
 
