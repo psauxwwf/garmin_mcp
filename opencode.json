@@ -1,11 +1,14 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "garmin": {
-      "type": "local",
-      "command": ["uv", "run", "garmin-mcp"],
-      "enabled": true,
-      "timeout": 30000
+    "servers": {
+      "GARMIN": {
+        "type": "local",
+        "command": ["./dist/garmin-mcp", "serve"],
+        "timeout": {
+          "startup": 30000
+        }
+      }
     }
   }
 }
